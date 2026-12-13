@@ -13,4 +13,6 @@
 /ios/dist
 /ios/*.xcodeproj
 /ios/RadiationSafetyQuiz/Info.plist
+/web/dist
+/web/dist-pages
 

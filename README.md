@@ -1,6 +1,6 @@
-# 辐射安全考核刷题 App（Android Studio / Kotlin + Jetpack Compose）
+# 辐射安全考核刷题 App（Android + iOS 原生双端）
 
-基于生态环境部辐射源安全监管司《辐射安全考核试题（2022年1月版）》构建的离线刷题与模拟考试 Android 应用，内置两套完整题库及 354 张高清提取配图，支持全屏双指缩放看图与严格按官方比例（公共题库占 30%）组卷模拟考。
+基于生态环境部辐射源安全监管司《辐射安全考核试题（2022年1月版）》构建的离线刷题与模拟考试应用（Android Kotlin + Jetpack Compose / iOS SwiftUI），内置全部 623 道试题（623/623 全配原理解析、速记口诀与法规依据）及 354 张高清配图，支持 21 个知识点专题精练、自定义各科占比与刷题题量、全屏双指缩放看图与严格按官方比例组卷模拟考。
 
 ## 内置题库统计（共 623 题）
 
@@ -21,12 +21,27 @@
 - **智能混合刷题（公共 30%）**：按公共 30% + 专业基础 42% + 法律法规 28% 智能组题，优先抽取错题与未掌握题。
 - **分库专项练习 & 背题模式**：按公共图片 / 专业基础 / 法律法规 / 全库顺序或随机刷题，支持单选/多选筛选、记忆上次进度、一键切换背题模式。
 - **高清图片题适配**：支持题干配图与 2 列图片选项卡片，暗黑模式下自动使用白色图表底板防失真，任意图片支持全屏双指缩放（1x–5x）与双击放大。
-- **错题本 / 收藏夹 / 全库搜题 / 离线持久化**：自动统计错题次数、可选答对后自动移出错题本、支持关键词搜题、浅色/深色/跟随系统主题切换。
+- **错题本 / 收藏夹 / 全库搜题 / 离线持久化**：自动统计错题次数、按薄弱知识点筛选与直达专题攻克、可选答对后自动移出错题本、支持按题干/知识点/解析/口诀/法规搜题、浅色/深色/跟随系统主题切换。
+- **623 题全量知识点解析 & 21 专题图谱**：每题均配有知识点标签、原理解析、考点速记口诀与法规标准依据；支持按 21 个考纲专题刷题或精读解析。
+- **灵活自定义占比与刷题题量**：支持 0%~100% 自由调整三科占比，以及智能刷题、分库刷题与刷题页内实时调节题目数。
 
-## 在 Android Studio 中打开与运行
+## Android 运行与打包
 
-1. 打开 **Android Studio**（建议 Hedgehog / Iguana / Jellyfish / Ladybug / Meerkat 或更新版本，使用本机 JDK 17）。
-2. 选择 **File -> Open**，打开项目目录：
-   `C:\Users\huang\.gemini\antigravity\scratch\RadiationSafetyQuiz`
-3. 等待 Gradle Sync 完成（首次同步会下载依赖库）。
-4. 连接 Android 手机（或启动 Android 模拟器，API 24+），点击 **Run** 即可安装使用；或在菜单选择 **Build -> Build Bundle(s) / APK(s) -> Build APK(s)** 导出安装包。
+1. 使用 **Android Studio**（JDK 17）打开项目目录并等待 Gradle Sync，连接 Android 设备点击 **Run**；
+2. 或直接命令行执行 `.\gradlew.bat testDebugUnitTest` 与 `.\gradlew.bat assembleDebug` 生成 APK。
+
+## iOS（iOS 15.0+ / 越狱 TrollStore & AppSync）
+
+- 源码位于 `ios/`，通过 `XcodeGen`（`ios/project.yml`）复用同一份 `questions.json` 与 354 张配图。
+- 仓库已内置 `.github/workflows/build-ios.yml`，推送至 `main` 或在 GitHub **Actions** 手动运行即可自动编译并输出 ad-hoc 签名的 `.ipa` 与 `.tipa` 安装包。
+
+## 全平台 H5 / PWA 与单文件隔空投送版
+
+- 源码位于 `web/`，零外部依赖，运行 `node web/build_web.js` 可一键生成：
+  1. **`web/dist/辐射安全考核刷题-离线单文件版.html`**（约 21 MB，内嵌全部 623 题解析 + 354 张高清图）：可直接通过 **隔空投送（AirDrop）**、微信或邮件分享给他人，iOS（无论是否越狱）/ Android / Windows / macOS 浏览器直接打开离线刷题，并支持 JSON 进度导入导出备份；
+  2. **`web/dist-pages/`**：支持 GitHub Pages 在线访问与手机「添加到主屏幕」离线 PWA 使用（内置 `.github/workflows/deploy-web.yml` 自动构建与部署）。
+
+## 共同创作者 / Co-Creators
+
+- **MaYumioko** — 项目发起人、需求设计与真机测试
+- **Antigravity**（Google DeepMind AI 编程助手）— 题库解析编写、Android / iOS 原生实现与 CI 打包配置

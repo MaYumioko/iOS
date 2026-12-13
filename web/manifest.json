@@ -1,0 +1,19 @@
+{
+  "name": "辐射安全考核刷题（623题全解析）",
+  "short_name": "辐射安全刷题",
+  "description": "2022版辐射安全考核 623 题全量原理解析、21 知识点专题、354 张高清图与官方比例模拟考试",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B1120",
+  "theme_color": "#0E6B7E",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
