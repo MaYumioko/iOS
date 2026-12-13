@@ -72,19 +72,57 @@ final class QuizEngineTests: XCTestCase {
             durationSeconds: 60
         )
         XCTAssertEqual(graded.maxScore, 120)
-        XCTAssertEqual(graded.passScore, 72)
+        XCTAssertEqual(graded.passScore, 90)
+        XCTAssertFalse(graded.passed)
+
+        var answers90: [String: Set<String>] = [:]
+        for q in exam.prefix(40) { answers90[q.id] = q.answerSet } // 80 pts
+        answers90[exam[40].id] = exam[40].answerSet // +4 = 84
+        answers90[exam[41].id] = exam[41].answerSet // +4 = 88
+        answers90[exam[42].id] = Set(["A", "B"]) // +2 partial = 90
+        let graded90 = QuizEngine.gradeExam(
+            examId: "std_90",
+            timestampMillis: 2,
+            config: .standard,
+            questions: exam,
+            userAnswers: answers90,
+            durationSeconds: 60
+        )
+        XCTAssertEqual(graded90.earnedScore, 90)
+        XCTAssertTrue(graded90.passed)
+
+        var answers89 = answers90
+        answers89[exam[42].id] = Set(["A"]) // +1 partial = 89
+        let graded89 = QuizEngine.gradeExam(
+            examId: "std_89",
+            timestampMillis: 3,
+            config: .standard,
+            questions: exam,
+            userAnswers: answers89,
+            durationSeconds: 60
+        )
+        XCTAssertEqual(graded89.earnedScore, 89)
+        XCTAssertFalse(graded89.passed)
 
         let quick = QuizEngine.generateExamQuestions(allQuestions: bank, config: .quick25)
         XCTAssertEqual(quick.count, 25)
         XCTAssertEqual(quick.filter { $0.isSingle }.count, 20)
         XCTAssertEqual(quick.filter { $0.isMulti }.count, 5)
         XCTAssertEqual(quick.reduce(0) { $0 + $1.maxPoints }, 60)
+        XCTAssertEqual(
+            QuizEngine.gradeExam(examId: "q25", timestampMillis: 4, config: .quick25, questions: quick, userAnswers: [:], durationSeconds: 30).passScore,
+            45
+        )
 
         let intensive = QuizEngine.generateExamQuestions(allQuestions: bank, config: .full100)
         XCTAssertEqual(intensive.count, 100)
         XCTAssertEqual(intensive.filter { $0.isSingle }.count, 80)
         XCTAssertEqual(intensive.filter { $0.isMulti }.count, 20)
         XCTAssertEqual(intensive.reduce(0) { $0 + $1.maxPoints }, 240)
+        XCTAssertEqual(
+            QuizEngine.gradeExam(examId: "f100", timestampMillis: 5, config: .full100, questions: intensive, userAnswers: [:], durationSeconds: 60).passScore,
+            180
+        )
     }
 
     func testMultiChoiceScoringAwardsPartialPointsAndZeroOnWrong() {

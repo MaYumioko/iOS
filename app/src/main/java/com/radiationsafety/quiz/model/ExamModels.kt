@@ -77,7 +77,7 @@ data class ExamConfig(
     val publicPercent: Int = 30,
     val specBasicPercent: Int = 42,
     val specLawPercent: Int = 28,
-    val passPercent: Int = 60,
+    val passPercent: Int = 75,
     val prioritizeWeakQuestions: Boolean = false,
     val shuffleOptions: Boolean = false,
     val isFullBank: Boolean = false,
@@ -98,7 +98,7 @@ data class ExamConfig(
          * - 公共图片题库（30%）：12 单选 (24分) + 3 多选 (12分) = 15 题 / 36 分
          * - 专业基础（占专业 60%，总卷 42%）：17 单选 (34分) + 4 多选 (16分) = 21 题 / 50 分
          * - 法律法规（占专业 40%，总卷 28%）：11 单选 (22分) + 3 多选 (12分) = 14 题 / 34 分
-         * - 合计：40 单选 (80分) + 10 多选 (40分) = 50 题 / 120 分，60 分钟，72 分及格（60%）
+         * - 合计：40 单选 (80分) + 10 多选 (40分) = 50 题 / 120 分，60 分钟，90 分及格（75%）
          */
         val STANDARD = ExamConfig(
             title = "标准考核模拟卷（50题）",
@@ -107,7 +107,7 @@ data class ExamConfig(
             publicPercent = 30,
             specBasicPercent = 42,
             specLawPercent = 28,
-            passPercent = 60,
+            passPercent = 75,
         )
 
         val QUICK_25 = ExamConfig(
@@ -117,7 +117,7 @@ data class ExamConfig(
             publicPercent = 30,
             specBasicPercent = 42,
             specLawPercent = 28,
-            passPercent = 60,
+            passPercent = 75,
         )
 
         val FULL_100 = ExamConfig(
@@ -127,7 +127,7 @@ data class ExamConfig(
             publicPercent = 30,
             specBasicPercent = 42,
             specLawPercent = 28,
-            passPercent = 60,
+            passPercent = 75,
         )
 
         /**
@@ -140,7 +140,7 @@ data class ExamConfig(
             publicPercent = 33,
             specBasicPercent = 48,
             specLawPercent = 19,
-            passPercent = 60,
+            passPercent = 75,
             isFullBank = true,
             untimed = true,
         )

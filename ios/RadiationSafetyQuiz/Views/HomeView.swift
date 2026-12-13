@@ -423,7 +423,7 @@ struct HomeView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    Text("标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选")
+                    Text("标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（90 分及格）")
                         .font(.system(size: 12.5))
                         .foregroundColor(.secondary)
                 }

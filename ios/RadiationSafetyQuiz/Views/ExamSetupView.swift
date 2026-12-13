@@ -38,7 +38,7 @@ struct ExamSetupView: View {
                 title: "自定义模拟卷（\(Int(customCount.rounded()))题）",
                 totalQuestions: Int(customCount.rounded()),
                 durationMinutes: Int(customMinutes.rounded()),
-                passPercent: 60,
+                passPercent: 75,
                 prioritizeWeakQuestions: prioritizeWeak,
                 shuffleOptions: shuffleOpts
             ).withRatios(ratios)
@@ -51,7 +51,7 @@ struct ExamSetupView: View {
     var body: some View {
         let config = activeConfig
         let quota = QuizEngine.computeExamQuota(config)
-        let passScore = Int(ceil(Double(quota.maxScore) * 0.60))
+        let passScore = Int(ceil(Double(quota.maxScore) * (Double(config.passPercent) / 100.0)))
 
         VStack(spacing: 0) {
             ScrollView {
@@ -62,7 +62,7 @@ struct ExamSetupView: View {
                     VStack(spacing: 10) {
                         presetCard(
                             title: "标准考核卷（推荐）",
-                            subtitle: "50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（72 分及格）",
+                            subtitle: "50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（90 分及格）",
                             tag: "官方标准",
                             selected: selectedPreset == 0
                         ) { selectedPreset = 0 }
@@ -247,7 +247,7 @@ struct ExamSetupView: View {
                             Image(systemName: "checklist").foregroundColor(AppTheme.tealPrimary)
                             Text("考核判分规则").font(.system(size: 14, weight: .bold))
                         }
-                        Text("• 单选题：每题 2 分，不选、错选均不得分。\n• 多选题：每题 4 分，全部选对得 4 分；少选每个正确选项得 1 分；错选不得分。\n• 交卷后系统自动判分、生成分模块成绩单，并将错题/漏选题自动收录至错题本。")
+                        Text("• 单选题：每题 2 分，不选、错选均不得分。\n• 多选题：每题 4 分，全部选对得 4 分；少选每个正确选项得 1 分；错选不得分。\n• 合格标准：达到总分 75% 即为合格（标准 120 分卷 90 分及格）。\n• 交卷后系统自动判分、生成分模块成绩单，并将错题/漏选题自动收录至错题本。")
                             .font(.system(size: 13))
                             .lineSpacing(4)
                             .foregroundColor(.secondary)

@@ -457,7 +457,7 @@ fun HomeScreen(
                                     }
                                 }
                                 Text(
-                                    text = "标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选",
+                                    text = "标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（90 分及格）",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

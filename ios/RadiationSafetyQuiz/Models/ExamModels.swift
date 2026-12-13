@@ -66,7 +66,7 @@ struct ExamConfig: Codable, Equatable {
     var publicPercent: Int = 30
     var specBasicPercent: Int = 42
     var specLawPercent: Int = 28
-    var passPercent: Int = 60
+    var passPercent: Int = 75
     var prioritizeWeakQuestions: Bool = false
     var shuffleOptions: Bool = false
     var isFullBank: Bool = false
@@ -95,7 +95,7 @@ struct ExamConfig: Codable, Equatable {
         publicPercent: 30,
         specBasicPercent: 42,
         specLawPercent: 28,
-        passPercent: 60
+        passPercent: 75
     )
 
     static let quick25 = ExamConfig(
@@ -105,7 +105,7 @@ struct ExamConfig: Codable, Equatable {
         publicPercent: 30,
         specBasicPercent: 42,
         specLawPercent: 28,
-        passPercent: 60
+        passPercent: 75
     )
 
     static let full100 = ExamConfig(
@@ -115,7 +115,7 @@ struct ExamConfig: Codable, Equatable {
         publicPercent: 30,
         specBasicPercent: 42,
         specLawPercent: 28,
-        passPercent: 60
+        passPercent: 75
     )
 
     static let fullAll = ExamConfig(
@@ -125,7 +125,7 @@ struct ExamConfig: Codable, Equatable {
         publicPercent: 33,
         specBasicPercent: 48,
         specLawPercent: 19,
-        passPercent: 60,
+        passPercent: 75,
         isFullBank: true,
         untimed: true
     )

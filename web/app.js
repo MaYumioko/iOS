@@ -489,7 +489,7 @@
           maxPoints: catMax,
         });
       }
-      const passScore = Math.ceil(maxScore * ((config.passPercent || 60) / 100));
+      const passScore = Math.ceil(maxScore * ((config.passPercent || 75) / 100));
       const userAnswers = {};
       const savedOptionOrders = {};
       for (const q of questions) {
@@ -1011,16 +1011,16 @@
     const r = { ...state.progress.subjectRatios };
     const weak = state.examPrioritizeWeak;
     const shuffleOpts = Boolean(state.progress.shuffleOptions);
-    if (state.examPreset === 0) return { title: '标准考核模拟卷（50题）', totalQuestions: 50, durationMinutes: 60, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
-    if (state.examPreset === 1) return { title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: true, untimed: true };
-    if (state.examPreset === 2) return { title: '快速模拟卷（25题）', totalQuestions: 25, durationMinutes: 30, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
-    if (state.examPreset === 3) return { title: '强化冲刺卷（100题）', totalQuestions: 100, durationMinutes: 90, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 0) return { title: '标准考核模拟卷（50题）', totalQuestions: 50, durationMinutes: 60, ratios: r, passPercent: 75, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 1) return { title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 75, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: true, untimed: true };
+    if (state.examPreset === 2) return { title: '快速模拟卷（25题）', totalQuestions: 25, durationMinutes: 30, ratios: r, passPercent: 75, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 3) return { title: '强化冲刺卷（100题）', totalQuestions: 100, durationMinutes: 90, ratios: r, passPercent: 75, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
     return {
       title: `自定义模拟卷（${state.examCustomCount}题）`,
       totalQuestions: state.examCustomCount,
       durationMinutes: state.examCustomMinutes,
       ratios: r,
-      passPercent: 60,
+      passPercent: 75,
       prioritizeWeakQuestions: weak,
       shuffleOptions: shuffleOpts,
       isFullBank: false,
@@ -1276,7 +1276,7 @@
                 <span class="badge" style="background:var(--amber-soft);color:var(--amber)">公共 ${r.publicPercent}%</span>
                 <button class="pill-btn" style="margin-left:auto" data-action="open-ratio">${ICO.tune} 调占比</button>
               </div>
-              <div class="deck-sub">标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选</div>
+              <div class="deck-sub">标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（90 分及格）</div>
             </div>
           </div>
 
@@ -1675,9 +1675,9 @@
   function renderExamSetup() {
     const cfg = getActiveExamConfig();
     const q = QuizEngine.quotaSummary(QuizEngine.computeExamQuota(cfg));
-    const passScore = Math.ceil(q.maxScore * 0.6);
+    const passScore = Math.ceil(q.maxScore * ((cfg.passPercent || 75) / 100));
     const presets = [
-      { id: 0, title: '标准考核卷（推荐）', sub: '50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（72 分及格）', tag: '官方标准' },
+      { id: 0, title: '标准考核卷（推荐）', sub: '50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（90 分及格）', tag: '官方标准' },
       { id: 1, title: '全量通关模式（全部 623 题）', sub: '覆盖两套题库全部 379 单选 + 244 多选 / 满分 1734 分 / 正计时不限时', tag: '全量 623 题' },
       { id: 2, title: '快速模拟卷', sub: '25 题 / 60 分 / 30 分钟 · 20 单选 + 5 多选，适合碎片时间自测', tag: '半程速测' },
       { id: 3, title: '考前强化冲刺卷', sub: '100 题 / 240 分 / 90 分钟 · 80 单选 + 20 多选，双倍题量高强度', tag: '高强度' },
@@ -1763,6 +1763,7 @@
           <strong style="color:var(--text)">📋 考核判分规则</strong><br/>
           • 单选题：每题 2 分，不选、错选均不得分。<br/>
           • 多选题：每题 4 分，全对 4 分；少选每正确项 1 分；错选 0 分。<br/>
+          • 合格标准：达到总分 75% 即为合格（标准 120 分卷 90 分及格）。<br/>
           • 交卷后自动生成分模块成绩单，并将错题/漏选题收录至错题本。
         </div>
       </main>
@@ -2521,7 +2522,7 @@
       case 'start-full-practice': startCategoryPractice(null, 'all', false, false, null); break;
       case 'start-study-all': startCategoryPractice(null, state.homeTypeFilter, false, true, null); break;
       case 'start-full-exam':
-        startMockExam({ title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: false, shuffleOptions: Boolean(state.progress.shuffleOptions), isFullBank: true, untimed: true });
+        startMockExam({ title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 75, prioritizeWeakQuestions: false, shuffleOptions: Boolean(state.progress.shuffleOptions), isFullBank: true, untimed: true });
         break;
       case 'set-home-type': state.homeTypeFilter = target.dataset.val; render(); break;
       case 'start-cat-seq': {

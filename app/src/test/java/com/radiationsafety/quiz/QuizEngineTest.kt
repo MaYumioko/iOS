@@ -82,7 +82,7 @@ class QuizEngineTest {
         assertEquals(14, lawQs.size)
         assertEquals(34, lawQs.sumOf { it.maxPoints })
 
-        // 40 single (first 40, 80 pts) + 10 multi (last 10, 40 pts) = 120 points, pass = 72
+        // 40 single (first 40, 80 pts) + 10 multi (last 10, 40 pts) = 120 points, pass = 90 (75%)
         assertEquals(40, exam.count { it.isSingle })
         assertEquals(10, exam.count { it.isMulti })
         assertTrue(exam.take(40).all { it.isSingle })
@@ -98,21 +98,39 @@ class QuizEngineTest {
             durationSeconds = 60,
         )
         assertEquals(120, graded.maxScore)
-        assertEquals(72, graded.passScore)
+        assertEquals(90, graded.passScore)
+        assertFalse(graded.passed)
 
-        // Quick 25 (half of standard): 20 single + 5 multi = 60 pts
+        // Boundary check: 89 points fails, 90 points passes
+        val answers90 = mutableMapOf<String, Set<String>>()
+        exam.take(40).forEach { answers90[it.id] = it.answerSet } // 80 pts
+        answers90[exam[40].id] = exam[40].answerSet // +4 = 84
+        answers90[exam[41].id] = exam[41].answerSet // +4 = 88
+        answers90[exam[42].id] = setOf("A", "B") // +2 partial = 90
+        val graded90 = QuizEngine.gradeExam("std_90", 2L, ExamConfig.STANDARD, exam, answers90, 60)
+        assertEquals(90, graded90.earnedScore)
+        assertTrue(graded90.passed)
+
+        val answers89 = answers90.toMutableMap().apply { put(exam[42].id, setOf("A")) } // +1 partial = 89
+        val graded89 = QuizEngine.gradeExam("std_89", 3L, ExamConfig.STANDARD, exam, answers89, 60)
+        assertEquals(89, graded89.earnedScore)
+        assertFalse(graded89.passed)
+
+        // Quick 25 (half of standard): 20 single + 5 multi = 60 pts, pass = 45
         val quick = QuizEngine.generateExamQuestions(bank, ExamConfig.QUICK_25, random = Random(43))
         assertEquals(25, quick.size)
         assertEquals(20, quick.count { it.isSingle })
         assertEquals(5, quick.count { it.isMulti })
         assertEquals(60, quick.sumOf { it.maxPoints })
+        assertEquals(45, QuizEngine.gradeExam("q25", 4L, ExamConfig.QUICK_25, quick, emptyMap(), 30).passScore)
 
-        // Intensive 100 (2x standard): 80 single + 20 multi = 240 pts
+        // Intensive 100 (2x standard): 80 single + 20 multi = 240 pts, pass = 180
         val intensive = QuizEngine.generateExamQuestions(bank, ExamConfig.FULL_100, random = Random(44))
         assertEquals(100, intensive.size)
         assertEquals(80, intensive.count { it.isSingle })
         assertEquals(20, intensive.count { it.isMulti })
         assertEquals(240, intensive.sumOf { it.maxPoints })
+        assertEquals(180, QuizEngine.gradeExam("f100", 5L, ExamConfig.FULL_100, intensive, emptyMap(), 60).passScore)
     }
 
     @Test
