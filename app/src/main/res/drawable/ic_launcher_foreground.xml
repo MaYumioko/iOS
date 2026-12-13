@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Protective Shield -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,22 L78,31 L78,53 C78,68 67.5,80 54,86 C40.5,80 30,68 30,53 L30,31 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,27 L73,34.2 L73,53 C73,65 64.6,75.2 54,80.4 C43.4,75.2 35,65 35,53 L35,34.2 Z" />
+    <!-- Radiation Trefoil Emblem (centered at 54,52) -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M54,48 A4,4 0 1,1 53.99,48 Z" />
+    <!-- Top-left blade (150 to 210 deg -> shifted nicely to classic trefoil: 30-90, 150-210, 270-330) -->
+    <path
+        android:fillColor="#111827"
+        android:pathData="M48.5,48.8 L41.2,44.6 A15,15 0 0,1 48.7,37.8 L52.0,45.6 A6.4,6.4 0 0,0 48.5,48.8 Z" />
+    <path
+        android:fillColor="#111827"
+        android:pathData="M56.0,45.6 L59.3,37.8 A15,15 0 0,1 66.8,44.6 L59.5,48.8 A6.4,6.4 0 0,0 56.0,45.6 Z" />
+    <path
+        android:fillColor="#111827"
+        android:pathData="M57.2,57.5 L61.5,64.8 A15,15 0 0,1 46.5,64.8 L50.8,57.5 A6.4,6.4 0 0,0 57.2,57.5 Z" />
+</vector>

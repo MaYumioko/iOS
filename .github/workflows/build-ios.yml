@@ -1,0 +1,75 @@
+name: Build iOS IPA (Jailbreak / TrollStore)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Run iOS Simulator unit tests (623 questions & 354 images)
+        run: |
+          SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c "import sys,json; devs=json.load(sys.stdin)['devices']; all_d=[d for rt,ds in devs.items() if 'iOS' in rt for d in ds if d.get('isAvailable')]; print(all_d[-1]['udid'] if all_d else '')")
+          echo "Using Simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project ios/RadiationSafetyQuiz.xcodeproj \
+            -scheme RadiationSafetyQuiz \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build unsigned Release .app for iPhoneOS
+        run: |
+          xcodebuild build \
+            -project ios/RadiationSafetyQuiz.xcodeproj \
+            -scheme RadiationSafetyQuiz \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+
+      - name: Package ad-hoc signed .ipa & .tipa for Jailbreak / TrollStore
+        run: |
+          APP_PATH="ios/build/Build/Products/Release-iphoneos/RadiationSafetyQuiz.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/questions.json"
+          IMG_COUNT=$(ls -1 "$APP_PATH/images" | wc -l | tr -d ' ')
+          echo "Bundled image count: $IMG_COUNT"
+          test "$IMG_COUNT" -ge 354
+
+          rm -rf ios/dist
+          mkdir -p ios/dist/Payload
+          cp -R "$APP_PATH" ios/dist/Payload/
+
+          # Ad-hoc pseudo-sign for TrollStore / AppSync Unified / Filza permanent install
+          codesign --force --sign - --timestamp=none --entitlements ios/entitlements.plist ios/dist/Payload/RadiationSafetyQuiz.app
+
+          cd ios/dist
+          zip -qry RadiationSafetyQuiz-iOS.ipa Payload
+          cp RadiationSafetyQuiz-iOS.ipa RadiationSafetyQuiz-TrollStore.tipa
+          ls -lh RadiationSafetyQuiz-iOS.ipa RadiationSafetyQuiz-TrollStore.tipa
+
+      - name: Upload IPA & TIPA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: RadiationSafetyQuiz-iOS-IPA
+          path: |
+            ios/dist/RadiationSafetyQuiz-iOS.ipa
+            ios/dist/RadiationSafetyQuiz-TrollStore.tipa
+          retention-days: 30

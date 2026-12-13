@@ -1,0 +1,16 @@
+*.iml
+.gradle
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+/ios/build
+/ios/dist
+/ios/*.xcodeproj
+/ios/RadiationSafetyQuiz/Info.plist
+
