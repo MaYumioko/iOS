@@ -197,23 +197,23 @@ struct QuizEngine {
             )
         }
         let n = min(max(config.totalQuestions, 10), 120)
-        if n == 40 && config.ratios.isOfficialDefault {
+        if n == 50 && config.ratios.isOfficialDefault {
             return ExamQuota(
-                publicSingle: 9,
+                publicSingle: 12,
                 publicMulti: 3,
-                specBasicSingle: 13,
+                specBasicSingle: 17,
                 specBasicMulti: 4,
-                specLawSingle: 8,
+                specLawSingle: 11,
                 specLawMulti: 3
             )
         }
-        if n == 80 && config.ratios.isOfficialDefault {
+        if n == 100 && config.ratios.isOfficialDefault {
             return ExamQuota(
-                publicSingle: 18,
+                publicSingle: 24,
                 publicMulti: 6,
-                specBasicSingle: 26,
+                specBasicSingle: 34,
                 specBasicMulti: 8,
-                specLawSingle: 16,
+                specLawSingle: 22,
                 specLawMulti: 6
             )
         }
@@ -223,11 +223,11 @@ struct QuizEngine {
         let caps = (0..<3).map { maxSingles[$0] + maxMultis[$0] }
         let totals = distributeCounts(total: n, ratios: config.ratios, caps: caps)
 
-        let targetTotalMulti = Int((Double(n) * 0.25).rounded())
+        let targetTotalMulti = Int((Double(n) * 0.20).rounded())
         var multis = (0..<3).map { i -> Int in
             let minMultiRequired = max(totals[i] - maxSingles[i], 0)
             let maxMultiAllowed = min(totals[i], maxMultis[i])
-            let raw = Int((Double(totals[i]) * 0.25).rounded())
+            let raw = Int((Double(totals[i]) * 0.20).rounded())
             return min(max(raw, minMultiRequired), maxMultiAllowed)
         }
 

@@ -59,35 +59,60 @@ class QuizEngineTest {
     }
 
     @Test
-    fun standardExam_maintainsExactOfficialRatiosAnd100Points() {
+    fun standardExam_maintainsExactOfficialRatiosAnd120Points() {
         val bank = buildSyntheticBank()
         val exam = QuizEngine.generateExamQuestions(bank, ExamConfig.STANDARD, random = Random(42))
 
-        assertEquals(40, exam.size)
-        assertEquals(40, exam.map { it.id }.toSet().size)
+        assertEquals(50, exam.size)
+        assertEquals(50, exam.map { it.id }.toSet().size)
 
         val publicQs = exam.filter { it.category == QuestionCategory.PUBLIC_IMAGE.key }
         val basicQs = exam.filter { it.category == QuestionCategory.SPEC_BASIC.key }
         val lawQs = exam.filter { it.category == QuestionCategory.SPEC_LAW.key }
 
-        // Exact 30% public (12/40 questions, 30/100 points)
-        assertEquals(12, publicQs.size)
-        assertEquals(30, publicQs.sumOf { it.maxPoints })
+        // Exact 30% public (15/50 questions: 12 single + 3 multi = 36/120 points)
+        assertEquals(15, publicQs.size)
+        assertEquals(36, publicQs.sumOf { it.maxPoints })
 
-        // Exact 42% spec basic (17/40 questions, 42/100 points = 60% of 70)
-        assertEquals(17, basicQs.size)
-        assertEquals(42, basicQs.sumOf { it.maxPoints })
+        // Exact 42% spec basic (21/50 questions: 17 single + 4 multi = 50/120 points)
+        assertEquals(21, basicQs.size)
+        assertEquals(50, basicQs.sumOf { it.maxPoints })
 
-        // Exact 28% spec law (11/40 questions, 28/100 points = 40% of 70)
-        assertEquals(11, lawQs.size)
-        assertEquals(28, lawQs.sumOf { it.maxPoints })
+        // Exact 28% spec law (14/50 questions: 11 single + 3 multi = 34/120 points)
+        assertEquals(14, lawQs.size)
+        assertEquals(34, lawQs.sumOf { it.maxPoints })
 
-        // 30 single (first 30) + 10 multi (last 10) = 100 points
-        assertEquals(30, exam.count { it.isSingle })
+        // 40 single (first 40, 80 pts) + 10 multi (last 10, 40 pts) = 120 points, pass = 72
+        assertEquals(40, exam.count { it.isSingle })
         assertEquals(10, exam.count { it.isMulti })
-        assertTrue(exam.take(30).all { it.isSingle })
-        assertTrue(exam.drop(30).all { it.isMulti })
-        assertEquals(100, exam.sumOf { it.maxPoints })
+        assertTrue(exam.take(40).all { it.isSingle })
+        assertTrue(exam.drop(40).all { it.isMulti })
+        assertEquals(120, exam.sumOf { it.maxPoints })
+
+        val graded = QuizEngine.gradeExam(
+            examId = "std_120",
+            timestampMillis = 1L,
+            config = ExamConfig.STANDARD,
+            questions = exam,
+            userAnswers = emptyMap(),
+            durationSeconds = 60,
+        )
+        assertEquals(120, graded.maxScore)
+        assertEquals(72, graded.passScore)
+
+        // Quick 25 (half of standard): 20 single + 5 multi = 60 pts
+        val quick = QuizEngine.generateExamQuestions(bank, ExamConfig.QUICK_25, random = Random(43))
+        assertEquals(25, quick.size)
+        assertEquals(20, quick.count { it.isSingle })
+        assertEquals(5, quick.count { it.isMulti })
+        assertEquals(60, quick.sumOf { it.maxPoints })
+
+        // Intensive 100 (2x standard): 80 single + 20 multi = 240 pts
+        val intensive = QuizEngine.generateExamQuestions(bank, ExamConfig.FULL_100, random = Random(44))
+        assertEquals(100, intensive.size)
+        assertEquals(80, intensive.count { it.isSingle })
+        assertEquals(20, intensive.count { it.isMulti })
+        assertEquals(240, intensive.sumOf { it.maxPoints })
     }
 
     @Test
@@ -151,13 +176,16 @@ class QuizEngineTest {
     fun customSubjectRatios_supportZeroAndArbitrarySplits() {
         val bank = buildSyntheticBank()
 
-        // 50% public / 30% basic / 20% law on 40 questions => 20 / 12 / 8
+        // 50% public / 30% basic / 20% law on 50 questions => 25 / 15 / 10 (40 single + 10 multi = 120 pts)
         val imgFocus = ExamConfig.STANDARD.withRatios(com.radiationsafety.quiz.model.SubjectRatios.IMAGE_FOCUS)
         val exam1 = QuizEngine.generateExamQuestions(bank, imgFocus, random = Random(11))
-        assertEquals(40, exam1.size)
-        assertEquals(20, exam1.count { it.category == QuestionCategory.PUBLIC_IMAGE.key })
-        assertEquals(12, exam1.count { it.category == QuestionCategory.SPEC_BASIC.key })
-        assertEquals(8, exam1.count { it.category == QuestionCategory.SPEC_LAW.key })
+        assertEquals(50, exam1.size)
+        assertEquals(25, exam1.count { it.category == QuestionCategory.PUBLIC_IMAGE.key })
+        assertEquals(15, exam1.count { it.category == QuestionCategory.SPEC_BASIC.key })
+        assertEquals(10, exam1.count { it.category == QuestionCategory.SPEC_LAW.key })
+        assertEquals(40, exam1.count { it.isSingle })
+        assertEquals(10, exam1.count { it.isMulti })
+        assertEquals(120, exam1.sumOf { it.maxPoints })
 
         // 0% public / 60% basic / 40% law on 50 questions => 0 / 30 / 20
         val specOnly = ExamConfig(totalQuestions = 50).withRatios(com.radiationsafety.quiz.model.SubjectRatios.SPEC_ONLY)

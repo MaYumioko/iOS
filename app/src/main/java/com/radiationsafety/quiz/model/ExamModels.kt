@@ -72,7 +72,7 @@ data class SubjectRatios(
 @Serializable
 data class ExamConfig(
     val title: String = "标准辐射安全模拟考",
-    val totalQuestions: Int = 40,
+    val totalQuestions: Int = 50,
     val durationMinutes: Int = 60,
     val publicPercent: Int = 30,
     val specBasicPercent: Int = 42,
@@ -94,15 +94,15 @@ data class ExamConfig(
 
     companion object {
         /**
-         * 官方标准 100 分考核卷配置（默认 30% / 42% / 28%，支持自定义调整）：
-         * - 公共图片题库（30%）：9 单选 (18分) + 3 多选 (12分) = 12 题 / 30 分
-         * - 专业基础（占专业 60%，总卷 42%）：13 单选 (26分) + 4 多选 (16分) = 17 题 / 42 分
-         * - 法律法规（占专业 40%，总卷 28%）：8 单选 (16分) + 3 多选 (12分) = 11 题 / 28 分
-         * - 合计：30 单选 (60分) + 10 多选 (40分) = 40 题 / 100 分，60 分钟，60 分及格
+         * 官方标准 120 分考核卷配置（默认 30% / 42% / 28%，支持自定义调整）：
+         * - 公共图片题库（30%）：12 单选 (24分) + 3 多选 (12分) = 15 题 / 36 分
+         * - 专业基础（占专业 60%，总卷 42%）：17 单选 (34分) + 4 多选 (16分) = 21 题 / 50 分
+         * - 法律法规（占专业 40%，总卷 28%）：11 单选 (22分) + 3 多选 (12分) = 14 题 / 34 分
+         * - 合计：40 单选 (80分) + 10 多选 (40分) = 50 题 / 120 分，60 分钟，72 分及格（60%）
          */
         val STANDARD = ExamConfig(
-            title = "标准考核模拟卷（40题）",
-            totalQuestions = 40,
+            title = "标准考核模拟卷（50题）",
+            totalQuestions = 50,
             durationMinutes = 60,
             publicPercent = 30,
             specBasicPercent = 42,
@@ -110,9 +110,9 @@ data class ExamConfig(
             passPercent = 60,
         )
 
-        val QUICK_20 = ExamConfig(
-            title = "快速模拟卷（20题）",
-            totalQuestions = 20,
+        val QUICK_25 = ExamConfig(
+            title = "快速模拟卷（25题）",
+            totalQuestions = 25,
             durationMinutes = 30,
             publicPercent = 30,
             specBasicPercent = 42,
@@ -120,9 +120,9 @@ data class ExamConfig(
             passPercent = 60,
         )
 
-        val FULL_80 = ExamConfig(
-            title = "强化冲刺卷（80题）",
-            totalQuestions = 80,
+        val FULL_100 = ExamConfig(
+            title = "强化冲刺卷（100题）",
+            totalQuestions = 100,
             durationMinutes = 90,
             publicPercent = 30,
             specBasicPercent = 42,

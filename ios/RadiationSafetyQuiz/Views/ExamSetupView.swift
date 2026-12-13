@@ -3,9 +3,9 @@ import SwiftUI
 struct ExamSetupView: View {
     @ObservedObject var vm: QuizViewModel
 
-    // 0 = Standard (40), 1 = Full Bank (623), 2 = Quick (20), 3 = Intensive (80), 4 = Custom
+    // 0 = Standard (50), 1 = Full Bank (623), 2 = Quick (25), 3 = Intensive (100), 4 = Custom
     @State private var selectedPreset: Int = 0
-    @State private var customCount: Double = 40
+    @State private var customCount: Double = 50
     @State private var customMinutes: Double = 60
     @State private var prioritizeWeak: Bool = false
 
@@ -24,12 +24,12 @@ struct ExamSetupView: View {
             c.shuffleOptions = shuffleOpts
             return c
         case 2:
-            var c = ExamConfig.quick20.withRatios(ratios)
+            var c = ExamConfig.quick25.withRatios(ratios)
             c.prioritizeWeakQuestions = prioritizeWeak
             c.shuffleOptions = shuffleOpts
             return c
         case 3:
-            var c = ExamConfig.full80.withRatios(ratios)
+            var c = ExamConfig.full100.withRatios(ratios)
             c.prioritizeWeakQuestions = prioritizeWeak
             c.shuffleOptions = shuffleOpts
             return c
@@ -62,7 +62,7 @@ struct ExamSetupView: View {
                     VStack(spacing: 10) {
                         presetCard(
                             title: "标准考核卷（推荐）",
-                            subtitle: "40 题 / 100 分 / 60 分钟 · 30 单选 + 10 多选",
+                            subtitle: "50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（72 分及格）",
                             tag: "官方标准",
                             selected: selectedPreset == 0
                         ) { selectedPreset = 0 }
@@ -76,21 +76,21 @@ struct ExamSetupView: View {
 
                         presetCard(
                             title: "快速模拟卷",
-                            subtitle: "20 题 / 50 分 / 30 分钟 · 适合碎片时间自测",
+                            subtitle: "25 题 / 60 分 / 30 分钟 · 20 单选 + 5 多选，适合碎片时间自测",
                             tag: "半程速测",
                             selected: selectedPreset == 2
                         ) { selectedPreset = 2 }
 
                         presetCard(
                             title: "考前强化冲刺卷",
-                            subtitle: "80 题 / 200 分 / 90 分钟 · 高强度双倍题量",
+                            subtitle: "100 题 / 240 分 / 90 分钟 · 80 单选 + 20 多选，双倍题量高强度",
                             tag: "高强度",
                             selected: selectedPreset == 3
                         ) { selectedPreset = 3 }
 
                         presetCard(
                             title: "自定义题量与时长",
-                            subtitle: "自由调整 20~100 题，结合下方各科占比灵活组卷",
+                            subtitle: "自由调整 20~100 题（80% 单选 + 20% 多选），结合各科占比灵活组卷",
                             tag: "灵活配置",
                             selected: selectedPreset == 4
                         ) { selectedPreset = 4 }

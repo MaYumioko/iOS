@@ -74,17 +74,17 @@ fun ExamSetupScreen(
     onBack: () -> Unit,
     onStartExam: (ExamConfig) -> Unit,
 ) {
-    // 0 = Standard (40), 1 = Full Bank (623), 2 = Quick (20), 3 = Intensive (80), 4 = Custom
+    // 0 = Standard (50), 1 = Full Bank (623), 2 = Quick (25), 3 = Intensive (100), 4 = Custom
     var selectedPreset by remember { mutableIntStateOf(0) }
-    var customCount by remember { mutableFloatStateOf(40f) }
+    var customCount by remember { mutableFloatStateOf(50f) }
     var customMinutes by remember { mutableFloatStateOf(60f) }
     var prioritizeWeak by remember { mutableStateOf(false) }
 
     val activeConfig = when (selectedPreset) {
         0 -> ExamConfig.STANDARD.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
         1 -> ExamConfig.FULL_ALL.copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
-        2 -> ExamConfig.QUICK_20.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
-        3 -> ExamConfig.FULL_80.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
+        2 -> ExamConfig.QUICK_25.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
+        3 -> ExamConfig.FULL_100.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
         else -> ExamConfig(
             title = "自定义模拟卷（${customCount.roundToInt()}题）",
             totalQuestions = customCount.roundToInt(),
@@ -152,7 +152,7 @@ fun ExamSetupScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PresetOptionCard(
                         title = "标准考核卷（推荐）",
-                        subtitle = "40 题 / 100 分 / 60 分钟 · 30 单选 + 10 多选",
+                        subtitle = "50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（72 分及格）",
                         tag = "官方标准",
                         selected = selectedPreset == 0,
                         onClick = { selectedPreset = 0 },
@@ -166,21 +166,21 @@ fun ExamSetupScreen(
                     )
                     PresetOptionCard(
                         title = "快速模拟卷",
-                        subtitle = "20 题 / 50 分 / 30 分钟 · 适合碎片时间自测",
+                        subtitle = "25 题 / 60 分 / 30 分钟 · 20 单选 + 5 多选，适合碎片时间自测",
                         tag = "半程速测",
                         selected = selectedPreset == 2,
                         onClick = { selectedPreset = 2 },
                     )
                     PresetOptionCard(
                         title = "考前强化冲刺卷",
-                        subtitle = "80 题 / 200 分 / 90 分钟 · 高强度双倍题量",
+                        subtitle = "100 题 / 240 分 / 90 分钟 · 80 单选 + 20 多选，双倍题量高强度",
                         tag = "高强度",
                         selected = selectedPreset == 3,
                         onClick = { selectedPreset = 3 },
                     )
                     PresetOptionCard(
                         title = "自定义题量与时长",
-                        subtitle = "自由调整 20~100 题，结合下方各科占比灵活组卷",
+                        subtitle = "自由调整 20~100 题（80% 单选 + 20% 多选），结合各科占比灵活组卷",
                         tag = "灵活配置",
                         selected = selectedPreset == 4,
                         onClick = { selectedPreset = 4 },

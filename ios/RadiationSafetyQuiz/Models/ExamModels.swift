@@ -61,7 +61,7 @@ struct SubjectRatios: Codable, Equatable {
 
 struct ExamConfig: Codable, Equatable {
     var title: String = "标准辐射安全模拟考"
-    var totalQuestions: Int = 40
+    var totalQuestions: Int = 50
     var durationMinutes: Int = 60
     var publicPercent: Int = 30
     var specBasicPercent: Int = 42
@@ -89,8 +89,8 @@ struct ExamConfig: Codable, Equatable {
     }
 
     static let standard = ExamConfig(
-        title: "标准考核模拟卷（40题）",
-        totalQuestions: 40,
+        title: "标准考核模拟卷（50题）",
+        totalQuestions: 50,
         durationMinutes: 60,
         publicPercent: 30,
         specBasicPercent: 42,
@@ -98,9 +98,9 @@ struct ExamConfig: Codable, Equatable {
         passPercent: 60
     )
 
-    static let quick20 = ExamConfig(
-        title: "快速模拟卷（20题）",
-        totalQuestions: 20,
+    static let quick25 = ExamConfig(
+        title: "快速模拟卷（25题）",
+        totalQuestions: 25,
         durationMinutes: 30,
         publicPercent: 30,
         specBasicPercent: 42,
@@ -108,9 +108,9 @@ struct ExamConfig: Codable, Equatable {
         passPercent: 60
     )
 
-    static let full80 = ExamConfig(
-        title: "强化冲刺卷（80题）",
-        totalQuestions: 80,
+    static let full100 = ExamConfig(
+        title: "强化冲刺卷（100题）",
+        totalQuestions: 100,
         durationMinutes: 90,
         publicPercent: 30,
         specBasicPercent: 42,

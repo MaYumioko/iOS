@@ -41,27 +41,50 @@ final class QuizEngineTests: XCTestCase {
         return list
     }
 
-    func testStandardExamMaintainsExactOfficialRatiosAnd100Points() {
+    func testStandardExamMaintainsExactOfficialRatiosAnd120Points() {
         let bank = buildSyntheticBank()
         let exam = QuizEngine.generateExamQuestions(allQuestions: bank, config: .standard)
 
-        XCTAssertEqual(exam.count, 40)
-        XCTAssertEqual(Set(exam.map { $0.id }).count, 40)
+        XCTAssertEqual(exam.count, 50)
+        XCTAssertEqual(Set(exam.map { $0.id }).count, 50)
 
         let pub = exam.filter { $0.category == QuestionCategory.publicImage.key }
         let basic = exam.filter { $0.category == QuestionCategory.specBasic.key }
         let law = exam.filter { $0.category == QuestionCategory.specLaw.key }
 
-        XCTAssertEqual(pub.count, 12)
-        XCTAssertEqual(pub.reduce(0) { $0 + $1.maxPoints }, 30)
-        XCTAssertEqual(basic.count, 17)
-        XCTAssertEqual(basic.reduce(0) { $0 + $1.maxPoints }, 42)
-        XCTAssertEqual(law.count, 11)
-        XCTAssertEqual(law.reduce(0) { $0 + $1.maxPoints }, 28)
+        XCTAssertEqual(pub.count, 15)
+        XCTAssertEqual(pub.reduce(0) { $0 + $1.maxPoints }, 36)
+        XCTAssertEqual(basic.count, 21)
+        XCTAssertEqual(basic.reduce(0) { $0 + $1.maxPoints }, 50)
+        XCTAssertEqual(law.count, 14)
+        XCTAssertEqual(law.reduce(0) { $0 + $1.maxPoints }, 34)
 
-        XCTAssertEqual(exam.filter { $0.isSingle }.count, 30)
+        XCTAssertEqual(exam.filter { $0.isSingle }.count, 40)
         XCTAssertEqual(exam.filter { $0.isMulti }.count, 10)
-        XCTAssertEqual(exam.reduce(0) { $0 + $1.maxPoints }, 100)
+        XCTAssertEqual(exam.reduce(0) { $0 + $1.maxPoints }, 120)
+
+        let graded = QuizEngine.gradeExam(
+            examId: "std_120",
+            timestampMillis: 1,
+            config: .standard,
+            questions: exam,
+            userAnswers: [:],
+            durationSeconds: 60
+        )
+        XCTAssertEqual(graded.maxScore, 120)
+        XCTAssertEqual(graded.passScore, 72)
+
+        let quick = QuizEngine.generateExamQuestions(allQuestions: bank, config: .quick25)
+        XCTAssertEqual(quick.count, 25)
+        XCTAssertEqual(quick.filter { $0.isSingle }.count, 20)
+        XCTAssertEqual(quick.filter { $0.isMulti }.count, 5)
+        XCTAssertEqual(quick.reduce(0) { $0 + $1.maxPoints }, 60)
+
+        let intensive = QuizEngine.generateExamQuestions(allQuestions: bank, config: .full100)
+        XCTAssertEqual(intensive.count, 100)
+        XCTAssertEqual(intensive.filter { $0.isSingle }.count, 80)
+        XCTAssertEqual(intensive.filter { $0.isMulti }.count, 20)
+        XCTAssertEqual(intensive.reduce(0) { $0 + $1.maxPoints }, 240)
     }
 
     func testMultiChoiceScoringAwardsPartialPointsAndZeroOnWrong() {

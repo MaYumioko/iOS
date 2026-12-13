@@ -198,8 +198,8 @@ object QuizEngine {
 
     /**
      * 计算精确的分组配额，支持官方默认 30%/42%/28% 以及任意自定义各科占比（0%~100%）。
-     * - 官方默认 40 题：公共 12 题 (9单+3多=30分) + 专业基础 17 题 (13单+4多=42分) + 法规 11 题 (8单+3多=28分) = 100 分
-     * - 官方默认 80 题：标准卷 × 2 = 24公共 + 34专业基础 + 22法规 = 200 分
+     * - 官方默认 50 题（120分制）：公共 15 题 (12单+3多=36分) + 专业基础 21 题 (17单+4多=50分) + 法规 14 题 (11单+3多=34分) = 40单+10多 = 120 分
+     * - 官方默认 100 题：标准卷 × 2 = 30公共 + 42专业基础 + 28法规 = 80单+20多 = 240 分
      * - 全量 623 题：全部 204 公共 + 297 专业基础 + 122 法规 = 1734 分
      */
     fun computeExamQuota(config: ExamConfig): ExamQuota {
@@ -214,23 +214,23 @@ object QuizEngine {
             )
         }
         val n = config.totalQuestions.coerceIn(10, 120)
-        if (n == 40 && config.ratios.isOfficialDefault) {
+        if (n == 50 && config.ratios.isOfficialDefault) {
             return ExamQuota(
-                publicSingle = 9,
+                publicSingle = 12,
                 publicMulti = 3,
-                specBasicSingle = 13,
+                specBasicSingle = 17,
                 specBasicMulti = 4,
-                specLawSingle = 8,
+                specLawSingle = 11,
                 specLawMulti = 3,
             )
         }
-        if (n == 80 && config.ratios.isOfficialDefault) {
+        if (n == 100 && config.ratios.isOfficialDefault) {
             return ExamQuota(
-                publicSingle = 18,
+                publicSingle = 24,
                 publicMulti = 6,
-                specBasicSingle = 26,
+                specBasicSingle = 34,
                 specBasicMulti = 8,
-                specLawSingle = 16,
+                specLawSingle = 22,
                 specLawMulti = 6,
             )
         }
@@ -240,15 +240,15 @@ object QuizEngine {
         val caps = IntArray(3) { maxSingles[it] + maxMultis[it] }
         val totals = distributeCounts(n, config.ratios, caps)
 
-        // Split each category into ~75% single / ~25% multi while respecting bank single/multi caps
-        val targetTotalMulti = (n * 0.25).roundToInt()
+        // Split each category into ~80% single / ~20% multi (40 single + 10 multi ratio) while respecting bank caps
+        val targetTotalMulti = (n * 0.20).roundToInt()
         val multis = IntArray(3) { i ->
             val minMultiRequired = (totals[i] - maxSingles[i]).coerceAtLeast(0)
             val maxMultiAllowed = minOf(totals[i], maxMultis[i])
-            (totals[i] * 0.25).roundToInt().coerceIn(minMultiRequired, maxMultiAllowed)
+            (totals[i] * 0.20).roundToInt().coerceIn(minMultiRequired, maxMultiAllowed)
         }
 
-        // Balance overall multi count towards 25% where possible across active categories
+        // Balance overall multi count towards 20% where possible across active categories
         var diff = targetTotalMulti - multis.sum()
         while (diff != 0) {
             var changed = false

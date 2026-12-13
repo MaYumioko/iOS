@@ -323,21 +323,21 @@
       }
       const n = Math.max(10, Math.min(120, config.totalQuestions));
       const r = config.ratios;
-      if (n === 40 && ratiosEqual(r, OFFICIAL_RATIOS)) {
-        return { publicSingle: 9, publicMulti: 3, specBasicSingle: 13, specBasicMulti: 4, specLawSingle: 8, specLawMulti: 3 };
+      if (n === 50 && ratiosEqual(r, OFFICIAL_RATIOS)) {
+        return { publicSingle: 12, publicMulti: 3, specBasicSingle: 17, specBasicMulti: 4, specLawSingle: 11, specLawMulti: 3 };
       }
-      if (n === 80 && ratiosEqual(r, OFFICIAL_RATIOS)) {
-        return { publicSingle: 18, publicMulti: 6, specBasicSingle: 26, specBasicMulti: 8, specLawSingle: 16, specLawMulti: 6 };
+      if (n === 100 && ratiosEqual(r, OFFICIAL_RATIOS)) {
+        return { publicSingle: 24, publicMulti: 6, specBasicSingle: 34, specBasicMulti: 8, specLawSingle: 22, specLawMulti: 6 };
       }
       const maxSingles = [94, 217, 68];
       const maxMultis = [110, 80, 54];
       const caps = [204, 297, 122];
       const totals = this.distributeCounts(n, r, caps);
-      const targetMulti = Math.round(n * 0.25);
+      const targetMulti = Math.round(n * 0.20);
       const multis = [0, 1, 2].map((i) => {
         const minM = Math.max(0, totals[i] - maxSingles[i]);
         const maxM = Math.min(totals[i], maxMultis[i]);
-        return Math.max(minM, Math.min(maxM, Math.round(totals[i] * 0.25)));
+        return Math.max(minM, Math.min(maxM, Math.round(totals[i] * 0.20)));
       });
       let diff = targetMulti - (multis[0] + multis[1] + multis[2]);
       const byTot = [0, 1, 2].sort((a, b) => totals[b] - totals[a]);
@@ -604,7 +604,7 @@
 
     // Exam setup state
     examPreset: 0,
-    examCustomCount: 40,
+    examCustomCount: 50,
     examCustomMinutes: 60,
     examPrioritizeWeak: false,
 
@@ -1011,10 +1011,10 @@
     const r = { ...state.progress.subjectRatios };
     const weak = state.examPrioritizeWeak;
     const shuffleOpts = Boolean(state.progress.shuffleOptions);
-    if (state.examPreset === 0) return { title: '标准考核模拟卷（40题）', totalQuestions: 40, durationMinutes: 60, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 0) return { title: '标准考核模拟卷（50题）', totalQuestions: 50, durationMinutes: 60, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
     if (state.examPreset === 1) return { title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: true, untimed: true };
-    if (state.examPreset === 2) return { title: '快速模拟卷（20题）', totalQuestions: 20, durationMinutes: 30, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
-    if (state.examPreset === 3) return { title: '强化冲刺卷（80题）', totalQuestions: 80, durationMinutes: 90, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 2) return { title: '快速模拟卷（25题）', totalQuestions: 25, durationMinutes: 30, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 3) return { title: '强化冲刺卷（100题）', totalQuestions: 100, durationMinutes: 90, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
     return {
       title: `自定义模拟卷（${state.examCustomCount}题）`,
       totalQuestions: state.examCustomCount,
@@ -1276,7 +1276,7 @@
                 <span class="badge" style="background:var(--amber-soft);color:var(--amber)">公共 ${r.publicPercent}%</span>
                 <button class="pill-btn" style="margin-left:auto" data-action="open-ratio">${ICO.tune} 调占比</button>
               </div>
-              <div class="deck-sub">标准 40 题 / 100 分 / 60 分钟 · 少选每项得 1 分</div>
+              <div class="deck-sub">标准 50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选</div>
             </div>
           </div>
 
@@ -1677,11 +1677,11 @@
     const q = QuizEngine.quotaSummary(QuizEngine.computeExamQuota(cfg));
     const passScore = Math.ceil(q.maxScore * 0.6);
     const presets = [
-      { id: 0, title: '标准考核卷（推荐）', sub: '40 题 / 100 分 / 60 分钟 · 30 单选 + 10 多选', tag: '官方标准' },
+      { id: 0, title: '标准考核卷（推荐）', sub: '50 题 / 120 分 / 60 分钟 · 40 单选 + 10 多选（72 分及格）', tag: '官方标准' },
       { id: 1, title: '全量通关模式（全部 623 题）', sub: '覆盖两套题库全部 379 单选 + 244 多选 / 满分 1734 分 / 正计时不限时', tag: '全量 623 题' },
-      { id: 2, title: '快速模拟卷', sub: '20 题 / 50 分 / 30 分钟 · 适合碎片时间自测', tag: '半程速测' },
-      { id: 3, title: '考前强化冲刺卷', sub: '80 题 / 200 分 / 90 分钟 · 高强度双倍题量', tag: '高强度' },
-      { id: 4, title: '自定义题量与时长', sub: '自由调整 20~100 题，结合下方各科占比灵活组卷', tag: '灵活配置' },
+      { id: 2, title: '快速模拟卷', sub: '25 题 / 60 分 / 30 分钟 · 20 单选 + 5 多选，适合碎片时间自测', tag: '半程速测' },
+      { id: 3, title: '考前强化冲刺卷', sub: '100 题 / 240 分 / 90 分钟 · 80 单选 + 20 多选，双倍题量高强度', tag: '高强度' },
+      { id: 4, title: '自定义题量与时长', sub: '自由调整 20~100 题（80% 单选 + 20% 多选），结合各科占比灵活组卷', tag: '灵活配置' },
     ];
 
     return `
