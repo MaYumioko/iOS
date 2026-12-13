@@ -201,4 +201,80 @@ class QuizEngineTest {
         assertEquals(623, deckFull.size)
         assertEquals(623, deckFull.map { it.id }.toSet().size)
     }
+
+    @Test
+    fun shuffleOptionOrder_remapsDisplayLabelsPreservesCanonicalScoringAndPinsTailAnchors() {
+        val normalQ = Question(
+            id = "q_norm",
+            number = 1,
+            bank = "public",
+            category = QuestionCategory.PUBLIC_IMAGE.key,
+            type = "multi",
+            stem = "Normal question",
+            options = listOf(
+                QuestionOption("A", "包容"),
+                QuestionOption("B", "隔离"),
+                QuestionOption("C", "净化"),
+                QuestionOption("D", "稀释"),
+            ),
+            answer = listOf("A", "C"),
+        )
+
+        val order = QuizEngine.generateShuffledOptionOrder(normalQ, random = Random(2026))
+        assertEquals(4, order.size)
+        assertEquals(setOf("A", "B", "C", "D"), order.toSet())
+        assertFalse("Shuffled order should differ from original ABCD", order == listOf("A", "B", "C", "D"))
+
+        val resolved = QuizEngine.resolveQuestionOptions(normalQ, order)
+        assertTrue(resolved.isShuffled)
+        assertEquals(listOf("A", "B", "C", "D"), resolved.options.map { it.displayLabel })
+        assertEquals(order, resolved.options.map { it.originalLabel })
+
+        // Picking the displayed options corresponding to original A & C must score full 4 points
+        val correctDisplayLabels = resolved.options
+            .filter { it.originalLabel in normalQ.answerSet }
+            .map { it.displayLabel }
+            .sorted()
+        assertEquals(correctDisplayLabels.joinToString("、"), resolved.formatLabelsForDisplay(normalQ.answer))
+
+        val mappedBackToOriginal = correctDisplayLabels.mapNotNull { resolved.displayToOriginal[it] }.toSet()
+        val score = QuizEngine.scoreQuestion(normalQ, mappedBackToOriginal)
+        assertEquals(4, score.points)
+        assertEquals(AnswerStatus.CORRECT, score.status)
+
+        // Tail-anchor question ("以上均正确") must keep D pinned at the end while shuffling A..C
+        val anchorQ = Question(
+            id = "q_anchor",
+            number = 29,
+            bank = "specialized",
+            category = QuestionCategory.SPEC_BASIC.key,
+            type = "single",
+            stem = "Anchor question",
+            options = listOf(
+                QuestionOption("A", "优点一"),
+                QuestionOption("B", "优点二"),
+                QuestionOption("C", "优点三"),
+                QuestionOption("D", "以上均正确"),
+            ),
+            answer = listOf("D"),
+        )
+        val anchorOrder = QuizEngine.generateShuffledOptionOrder(anchorQ, random = Random(7))
+        assertEquals("D", anchorOrder.last())
+        assertEquals(setOf("A", "B", "C"), anchorOrder.take(3).toSet())
+        assertFalse(anchorOrder.take(3) == listOf("A", "B", "C"))
+
+        // ExamRecord preserves optionOrders snapshot for faithful exam review
+        val record = QuizEngine.gradeExam(
+            examId = "e1",
+            timestampMillis = 123456L,
+            config = ExamConfig.STANDARD.copy(shuffleOptions = true),
+            questions = listOf(normalQ, anchorQ),
+            userAnswers = mapOf(normalQ.id to setOf("A", "C"), anchorQ.id to setOf("D")),
+            durationSeconds = 60,
+            optionOrders = mapOf(normalQ.id to order, anchorQ.id to anchorOrder),
+        )
+        assertEquals(6, record.earnedScore)
+        assertEquals(order, record.optionOrders[normalQ.id])
+        assertEquals(anchorOrder, record.optionOrders[anchorQ.id])
+    }
 }

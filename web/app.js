@@ -147,6 +147,97 @@
   // ==================== Quiz Engine (100% parity with Kotlin/Swift) ====================
 
   const QuizEngine = {
+    DISPLAY_LABELS: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'],
+
+    displayLabelForIndex(idx) {
+      return idx >= 0 && idx < this.DISPLAY_LABELS.length
+        ? this.DISPLAY_LABELS[idx]
+        : String.fromCharCode(65 + idx);
+    },
+
+    isTailAnchorOption(opt) {
+      if (opt && opt.image && String(opt.image).trim()) return false;
+      const trimmed = String(opt?.text || '').trim();
+      return trimmed.startsWith('以上') || trimmed.startsWith('上述');
+    },
+
+    generateShuffledOptionOrder(q) {
+      const originalLabels = (q.options || []).map((o) => o.label);
+      if (originalLabels.length <= 1) return originalLabels;
+
+      let splitIdx = q.options.length;
+      while (splitIdx > 0 && this.isTailAnchorOption(q.options[splitIdx - 1])) {
+        splitIdx--;
+      }
+      const shufflable = originalLabels.slice(0, splitIdx);
+      const pinnedTail = originalLabels.slice(splitIdx);
+      if (shufflable.length <= 1) return originalLabels;
+
+      let shuffled = shuffle(shufflable);
+      let attempts = 0;
+      const sameAsOrig = (arr) => arr.every((v, i) => v === shufflable[i]);
+      while (sameAsOrig(shuffled) && attempts < 8) {
+        shuffled = shuffle(shufflable);
+        attempts++;
+      }
+      if (sameAsOrig(shuffled)) {
+        shuffled = [...shufflable.slice(1), shufflable[0]];
+      }
+      return [...shuffled, ...pinnedTail];
+    },
+
+    generateOptionOrders(questions) {
+      const orders = {};
+      for (const q of questions || []) {
+        orders[q.id] = this.generateShuffledOptionOrder(q);
+      }
+      return orders;
+    },
+
+    resolveQuestionOptions(q, optionOrder = null) {
+      const originalLabels = (q.options || []).map((o) => o.label);
+      const byLabel = {};
+      for (const o of q.options || []) byLabel[o.label] = o;
+
+      const origSet = new Set(originalLabels);
+      const validOrder = Array.isArray(optionOrder) &&
+        optionOrder.length === originalLabels.length &&
+        new Set(optionOrder).size === originalLabels.length &&
+        optionOrder.every((l) => origSet.has(l));
+
+      const effectiveOrder = validOrder ? optionOrder : originalLabels;
+      const isShuffled = validOrder && effectiveOrder.some((l, i) => l !== originalLabels[i]);
+
+      const originalToDisplay = {};
+      const displayToOriginal = {};
+      const options = effectiveOrder.map((origLabel, idx) => {
+        const opt = byLabel[origLabel];
+        const displayLabel = isShuffled ? this.displayLabelForIndex(idx) : opt.label;
+        originalToDisplay[opt.label] = displayLabel;
+        displayToOriginal[displayLabel] = opt.label;
+        return {
+          displayLabel,
+          originalLabel: opt.label,
+          text: opt.text || '',
+          image: opt.image || null,
+        };
+      });
+
+      return {
+        options,
+        isShuffled,
+        originalToDisplay,
+        displayToOriginal,
+        formatLabelsForDisplay(origLabels) {
+          const arr = Array.isArray(origLabels) ? origLabels : [...(origLabels || [])];
+          return [...new Set(arr.map((l) => originalToDisplay[l] || l))].sort().join('、');
+        },
+        mappingSummary() {
+          return options.map((o) => `${o.displayLabel}=原${o.originalLabel}`).join(' · ');
+        },
+      };
+    },
+
     scoreQuestion(q, selectedSet) {
       const maxPts = q.type === 'multi' ? 4 : 2;
       if (!selectedSet || selectedSet.size === 0) {
@@ -355,7 +446,7 @@
       ]);
     },
 
-    gradeExam(config, questions, answersMap, durationSeconds) {
+    gradeExam(config, questions, answersMap, durationSeconds, optionOrders = {}) {
       let earnedScore = 0, maxScore = 0;
       let singleCorrect = 0, singleTotal = 0;
       let multiFullCorrect = 0, multiPartial = 0, multiTotal = 0;
@@ -400,8 +491,12 @@
       }
       const passScore = Math.ceil(maxScore * ((config.passPercent || 60) / 100));
       const userAnswers = {};
+      const savedOptionOrders = {};
       for (const q of questions) {
         userAnswers[q.id] = [...(answersMap[q.id] || new Set())].sort();
+        if (optionOrders && Array.isArray(optionOrders[q.id]) && optionOrders[q.id].length) {
+          savedOptionOrders[q.id] = optionOrders[q.id].slice();
+        }
       }
       return {
         id: 'exam_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
@@ -421,6 +516,7 @@
         categoryBreakdown: breakdown,
         questionIds: questions.map((q) => q.id),
         userAnswers,
+        optionOrders: savedOptionOrders,
       };
     },
   };
@@ -437,6 +533,7 @@
       lastIndexByDeck: {},
       examHistory: [],
       removeWrongWhenMastered: true,
+      shuffleOptions: false,
       themeMode: 'system',
       subjectRatios: { ...OFFICIAL_RATIOS },
       smartPracticeCount: 50,
@@ -460,6 +557,7 @@
         masteredIds: Array.isArray(parsed.masteredIds) ? parsed.masteredIds : [],
         favoriteIds: Array.isArray(parsed.favoriteIds) ? parsed.favoriteIds : [],
         examHistory: Array.isArray(parsed.examHistory) ? parsed.examHistory : [],
+        shuffleOptions: Boolean(parsed.shuffleOptions),
       };
     } catch {
       storageAvailable = false;
@@ -566,6 +664,17 @@
     applyTheme();
   }
 
+  function toggleShuffleOptions() {
+    const next = !state.progress.shuffleOptions;
+    mutateProgress((p) => { p.shuffleOptions = next; });
+    const s = state.practice;
+    if (s && s.questions.length && !s.isExamReview && !s.deckKey.startsWith('preview_')) {
+      s.optionOrders = next ? QuizEngine.generateOptionOrders(s.questions) : {};
+    }
+    showToast(next ? '已开启打乱选项顺序' : '已关闭打乱选项顺序');
+    render();
+  }
+
   // ==================== Session Actions ====================
 
   function startSmartPractice(deckSize = null, studyMode = false) {
@@ -593,6 +702,7 @@
       isWrongBookSession: false,
       pendingSelections: {},
       submittedAnswers: {},
+      optionOrders: state.progress.shuffleOptions ? QuizEngine.generateOptionOrders(deck) : {},
     };
     navigate('practice');
   }
@@ -641,6 +751,7 @@
       isWrongBookSession: false,
       pendingSelections: {},
       submittedAnswers: {},
+      optionOrders: state.progress.shuffleOptions ? QuizEngine.generateOptionOrders(active) : {},
     };
     navigate('practice');
   }
@@ -664,6 +775,7 @@
       isWrongBookSession: false,
       pendingSelections: {},
       submittedAnswers: {},
+      optionOrders: state.progress.shuffleOptions ? QuizEngine.generateOptionOrders(list) : {},
     };
     if (replaceCurrent && currentRoute() === 'practice') {
       window.scrollTo(0, 0);
@@ -693,6 +805,7 @@
       isWrongBookSession: true,
       pendingSelections: {},
       submittedAnswers: {},
+      optionOrders: state.progress.shuffleOptions ? QuizEngine.generateOptionOrders(list) : {},
     };
     navigate('practice');
   }
@@ -716,6 +829,7 @@
       isWrongBookSession: false,
       pendingSelections: {},
       submittedAnswers: {},
+      optionOrders: state.progress.shuffleOptions ? QuizEngine.generateOptionOrders(list) : {},
     };
     navigate('practice');
   }
@@ -736,6 +850,7 @@
       isWrongBookSession: false,
       pendingSelections: {},
       submittedAnswers: {},
+      optionOrders: {},
     };
     navigate('practice');
   }
@@ -762,6 +877,7 @@
       isWrongBookSession: false,
       pendingSelections: {},
       submittedAnswers: submitted,
+      optionOrders: record.optionOrders || {},
     };
     navigate('practice');
   }
@@ -786,6 +902,7 @@
       s.currentIndex = 0;
       s.pendingSelections = {};
       s.submittedAnswers = {};
+      s.optionOrders = state.progress.shuffleOptions ? QuizEngine.generateOptionOrders(deck) : {};
       showToast(`已重新抽取 ${deck.length} 道智能刷题`);
       render();
       return;
@@ -806,6 +923,15 @@
     s.currentIndex = Math.max(0, Math.min(s.currentIndex, resized.length - 1));
     Object.keys(s.pendingSelections).forEach((k) => { if (!kept.has(k)) delete s.pendingSelections[k]; });
     Object.keys(s.submittedAnswers).forEach((k) => { if (!kept.has(k)) delete s.submittedAnswers[k]; });
+    if (state.progress.shuffleOptions) {
+      const nextOrders = {};
+      for (const q of resized) {
+        nextOrders[q.id] = s.optionOrders?.[q.id] || QuizEngine.generateShuffledOptionOrder(q);
+      }
+      s.optionOrders = nextOrders;
+    } else {
+      s.optionOrders = {};
+    }
     showToast(`本次题量已调整为 ${resized.length} 题`);
     render();
   }
@@ -884,10 +1010,11 @@
   function getActiveExamConfig() {
     const r = { ...state.progress.subjectRatios };
     const weak = state.examPrioritizeWeak;
-    if (state.examPreset === 0) return { title: '标准考核模拟卷（40题）', totalQuestions: 40, durationMinutes: 60, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, isFullBank: false, untimed: false };
-    if (state.examPreset === 1) return { title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: weak, isFullBank: true, untimed: true };
-    if (state.examPreset === 2) return { title: '快速模拟卷（20题）', totalQuestions: 20, durationMinutes: 30, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, isFullBank: false, untimed: false };
-    if (state.examPreset === 3) return { title: '强化冲刺卷（80题）', totalQuestions: 80, durationMinutes: 90, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, isFullBank: false, untimed: false };
+    const shuffleOpts = Boolean(state.progress.shuffleOptions);
+    if (state.examPreset === 0) return { title: '标准考核模拟卷（40题）', totalQuestions: 40, durationMinutes: 60, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 1) return { title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: true, untimed: true };
+    if (state.examPreset === 2) return { title: '快速模拟卷（20题）', totalQuestions: 20, durationMinutes: 30, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
+    if (state.examPreset === 3) return { title: '强化冲刺卷（80题）', totalQuestions: 80, durationMinutes: 90, ratios: r, passPercent: 60, prioritizeWeakQuestions: weak, shuffleOptions: shuffleOpts, isFullBank: false, untimed: false };
     return {
       title: `自定义模拟卷（${state.examCustomCount}题）`,
       totalQuestions: state.examCustomCount,
@@ -895,6 +1022,7 @@
       ratios: r,
       passPercent: 60,
       prioritizeWeakQuestions: weak,
+      shuffleOptions: shuffleOpts,
       isFullBank: false,
       untimed: false,
     };
@@ -914,6 +1042,7 @@
       currentIndex: 0,
       answers: {},
       flaggedIds: new Set(),
+      optionOrders: config.shuffleOptions ? QuizEngine.generateOptionOrders(qs) : {},
       remainingSeconds: config.untimed ? 0 : config.durationMinutes * 60,
       elapsedSeconds: 0,
       isActive: true,
@@ -948,7 +1077,7 @@
     stopExamTimer();
     const ex = state.exam;
     if (!ex || !ex.questions.length) return;
-    const record = QuizEngine.gradeExam(ex.config, ex.questions, ex.answers, ex.elapsedSeconds);
+    const record = QuizEngine.gradeExam(ex.config, ex.questions, ex.answers, ex.elapsedSeconds, ex.optionOrders);
     mutateProgress((p) => {
       const mSet = new Set(p.masteredIds);
       let att = 0, cor = 0;
@@ -1012,6 +1141,7 @@
             ...defaultProgress(),
             ...parsed,
             subjectRatios: { ...OFFICIAL_RATIOS, ...(parsed.subjectRatios || {}) },
+            shuffleOptions: Boolean(parsed.shuffleOptions),
           };
           saveProgress(state.progress);
           applyTheme();
@@ -1156,6 +1286,17 @@
             ${renderQuickCountBar('刷题题量', smartCount, total, false, [20, 30, 50, 100], 'set-smart-count', 'open-smart-count')}
           </div>
 
+          <div class="shuffle-box ${p.shuffleOptions ? 'active' : ''}" data-action="toggle-shuffle-options">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span style="color:${p.shuffleOptions ? 'var(--teal)' : 'var(--text-sec)'};display:inline-flex">${ICO.shuffle}</span>
+              <div style="min-width:0">
+                <div style="font-size:13.5px;font-weight:600">打乱选项顺序</div>
+                <div class="deck-sub">随机重排 A–E 选项与答案序号，防背字母</div>
+              </div>
+            </div>
+            <span class="toggle-switch ${p.shuffleOptions ? 'on' : ''}" aria-checked="${p.shuffleOptions ? 'true' : 'false'}"><span class="toggle-knob"></span></span>
+          </div>
+
           <div class="btn-row" style="margin-top:12px">
             <button class="btn btn-primary btn-flex" data-action="go-exam-setup">📝 标准模拟考</button>
             <button class="btn btn-amber btn-flex" data-action="start-smart">✨ 智能刷题 · ${smartShort}</button>
@@ -1242,15 +1383,17 @@
     const {
       displayNumber, selectedSet, showAnswer, isSubmitted, isFavorite,
       isFlagged, showFlag, wrongCount, onTopicClickEnabled, showSubmitMulti, showRedo,
+      optionOrder, shuffleOptionsEnabled, canToggleShuffle,
     } = opts;
     const cat = CATEGORIES[q.category] || CATEGORIES.spec_basic;
     const isMulti = q.type === 'multi';
     const hasOptImg = q.options.some((o) => o.image);
     const correctSet = new Set(q.answer);
+    const resolved = QuizEngine.resolveQuestionOptions(q, optionOrder);
 
-    const optClass = (label) => {
-      const sel = selectedSet.has(label);
-      const cor = correctSet.has(label);
+    const optClass = (origLabel) => {
+      const sel = selectedSet.has(origLabel);
+      const cor = correctSet.has(origLabel);
       if (!showAnswer) return sel ? 'selected' : '';
       if (cor && sel) return 'correct-selected';
       if (!cor && sel) return 'wrong-selected';
@@ -1258,10 +1401,10 @@
       return '';
     };
 
-    const optStatusIcon = (label) => {
+    const optStatusIcon = (origLabel) => {
       if (!showAnswer) return '';
-      const sel = selectedSet.has(label);
-      const cor = correctSet.has(label);
+      const sel = selectedSet.has(origLabel);
+      const cor = correctSet.has(origLabel);
       if (cor && sel) return '<span style="color:var(--green);font-weight:700">✓</span>';
       if (!cor && sel) return '<span style="color:var(--red);font-weight:700">✕</span>';
       if (cor && !sel) return '<span style="color:var(--green);font-weight:700">✓</span>';
@@ -1278,7 +1421,8 @@
         else if (scoring.status === 'unanswered') { bg = 'var(--red-soft)'; accent = 'var(--red)'; head = `⭕ 未作答  0 / ${scoring.maxPoints} 分`; }
         else { bg = 'var(--red-soft)'; accent = 'var(--red)'; head = `❌ 回答错误  0 / ${scoring.maxPoints} 分`; }
       }
-      const yours = selectedSet.size ? [...selectedSet].sort().join('、') : '未选';
+      const displayCorrect = resolved.formatLabelsForDisplay(q.answer);
+      const yours = selectedSet.size ? resolved.formatLabelsForDisplay(selectedSet) : '未选';
       feedbackHtml = `
         <div class="feedback-card" style="background:${bg};border-color:${accent}">
           <div class="feedback-head" style="color:${accent}">
@@ -1286,9 +1430,10 @@
             ${showRedo ? `<button class="pill-btn" data-action="redo-question" data-qid="${esc(q.id)}">↺ 重做</button>` : ''}
           </div>
           <div class="feedback-answers">
-            <strong style="color:var(--green)">正确答案：${esc(q.answer.join('、'))}</strong>
+            <strong style="color:var(--green)">正确答案：${esc(displayCorrect)}</strong>
             ${isSubmitted ? `<span>你的作答：<strong>${esc(yours)}</strong></span>` : ''}
           </div>
+          ${resolved.isShuffled ? `<div style="margin-top:4px;font-size:12px;color:var(--text-sec)">选项已打乱 · 原题答案：${esc(q.answer.join('、'))}</div>` : ''}
           ${isMulti ? `<div style="margin-top:6px;font-size:12px;color:var(--text-sec)">评分说明：多选题每题 4 分，全对得 4 分，少选每个正确项得 1 分，错选不得分。</div>` : ''}
         </div>`;
 
@@ -1301,6 +1446,7 @@
                 <span>🏷️ ${esc(q.topic)}</span>
                 ${onTopicClickEnabled ? `<span style="color:var(--teal);font-size:12px">专题练 ›</span>` : ''}
               </button>` : ''}
+            ${resolved.isShuffled && q.explanation ? `<div class="exp-shuffle-note">选项已乱序（${esc(resolved.mappingSummary())}），解析中若提及字母对应原题序号。</div>` : ''}
             ${q.explanation ? `<div class="exp-body">${esc(q.explanation)}</div>` : ''}
             ${q.keyTip ? `
               <div class="keytip-box">
@@ -1327,7 +1473,12 @@
       </div>
 
       <div class="q-stem">${displayNumber}. ${esc(q.stem)}</div>
-      <div class="q-orig-num">原题号：${esc(cat.shortName)} 第 ${q.number} 题</div>
+      <div class="q-orig-row">
+        <div class="q-orig-num">原题号：${esc(cat.shortName)} 第 ${q.number} 题</div>
+        ${canToggleShuffle
+          ? `<button class="chip ${shuffleOptionsEnabled ? 'selected' : ''}" style="padding:4px 8px;font-size:11.5px" data-action="toggle-shuffle-options">${ICO.shuffle} ${shuffleOptionsEnabled ? '选项乱序：开' : '打乱选项'}</button>`
+          : (resolved.isShuffled ? `<span class="badge" style="background:var(--teal-soft);color:var(--teal);font-size:11px">选项已乱序</span>` : '')}
+      </div>
 
       ${(q.stemImages || []).map((img, i) => `
         <div class="stem-img-card" data-action="zoom-img" data-file="${esc(img)}" data-cap="${esc(`题干配图${q.stemImages.length > 1 ? ' ' + (i + 1) : ''}`)}">
@@ -1337,31 +1488,31 @@
 
       ${hasOptImg ? `
         <div class="options-grid">
-          ${q.options.map((o) => `
-            <div class="opt-img-card ${optClass(o.label)}" data-action="select-opt" data-label="${esc(o.label)}">
+          ${resolved.options.map((o) => `
+            <div class="opt-img-card ${optClass(o.originalLabel)}" data-action="select-opt" data-label="${esc(o.originalLabel)}">
               <div class="opt-img-box">
-                ${o.image ? `<img src="${esc(getImageSrc(o.image))}" alt="选项 ${esc(o.label)}" />
-                  <button class="opt-zoom-btn" data-action="zoom-img" data-file="${esc(o.image)}" data-cap="${esc(`选项 ${o.label}${o.text ? '：' + o.text : ''}`)}">${ICO.zoom}</button>` : ''}
+                ${o.image ? `<img src="${esc(getImageSrc(o.image))}" alt="选项 ${esc(o.displayLabel)}" />
+                  <button class="opt-zoom-btn" data-action="zoom-img" data-file="${esc(o.image)}" data-cap="${esc(`选项 ${o.displayLabel}${o.text ? '：' + o.text : ''}`)}">${ICO.zoom}</button>` : ''}
               </div>
               <div class="opt-img-footer">
-                <span class="opt-badge ${isMulti ? 'multi' : ''}" style="width:26px;height:26px;font-size:13px">${esc(o.label)}</span>
-                <span style="flex:1;font-size:13.5px;font-weight:500">${esc(o.text || '选项 ' + o.label)}</span>
-                ${optStatusIcon(o.label)}
+                <span class="opt-badge ${isMulti ? 'multi' : ''}" style="width:26px;height:26px;font-size:13px">${esc(o.displayLabel)}</span>
+                <span style="flex:1;font-size:13.5px;font-weight:500">${esc(o.text || '选项 ' + o.displayLabel)}</span>
+                ${optStatusIcon(o.originalLabel)}
               </div>
             </div>`).join('')}
         </div>` : `
         <div class="options-list">
-          ${q.options.map((o) => `
-            <button class="opt-row ${optClass(o.label)}" ${showAnswer ? 'disabled' : ''} data-action="select-opt" data-label="${esc(o.label)}">
-              <span class="opt-badge ${isMulti ? 'multi' : ''}">${esc(o.label)}</span>
+          ${resolved.options.map((o) => `
+            <button class="opt-row ${optClass(o.originalLabel)}" ${showAnswer ? 'disabled' : ''} data-action="select-opt" data-label="${esc(o.originalLabel)}">
+              <span class="opt-badge ${isMulti ? 'multi' : ''}">${esc(o.displayLabel)}</span>
               <span class="opt-text">${esc(o.text)}</span>
-              ${optStatusIcon(o.label)}
+              ${optStatusIcon(o.originalLabel)}
             </button>`).join('')}
         </div>`}
 
       ${showSubmitMulti ? `
         <button class="btn btn-primary btn-full" style="margin-top:12px" ${selectedSet.size ? '' : 'disabled'} data-action="submit-multi">
-          ${selectedSet.size ? `确认提交（已选 ${[...selectedSet].sort().join('、')}）` : '请选择至少一项后提交'}
+          ${selectedSet.size ? `确认提交（已选 ${esc(resolved.formatLabelsForDisplay(selectedSet))}）` : '请选择至少一项后提交'}
         </button>` : ''}
 
       ${feedbackHtml}
@@ -1413,6 +1564,9 @@
           onTopicClickEnabled: Boolean(!alreadyInTopic && q.topic),
           showSubmitMulti: q.type === 'multi' && !showAnswer,
           showRedo: !s.isExamReview && isSubmitted,
+          optionOrder: s.optionOrders?.[q.id] || null,
+          shuffleOptionsEnabled: Boolean(state.progress.shuffleOptions),
+          canToggleShuffle: !s.isExamReview && !s.deckKey.startsWith('preview_'),
         })}
       </main>
       <footer class="bottombar">
@@ -1587,12 +1741,22 @@
           </div>
         </div>
 
-        <div class="card switch-row">
-          <div>
-            <div style="font-weight:600;font-size:14.5px">优先抽取错题与未做题</div>
-            <div class="deck-sub">开启后按当前各科占比优先从薄弱题抽卷</div>
+        <div class="card" style="display:flex;flex-direction:column;gap:12px">
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:600;font-size:14.5px">优先抽取错题与未做题</div>
+              <div class="deck-sub">开启后按当前各科占比优先从薄弱题抽卷</div>
+            </div>
+            <button class="toggle-switch ${state.examPrioritizeWeak ? 'on' : ''}" data-action="toggle-exam-weak"><span class="toggle-knob"></span></button>
           </div>
-          <button class="toggle-switch ${state.examPrioritizeWeak ? 'on' : ''}" data-action="toggle-exam-weak"><span class="toggle-knob"></span></button>
+          <div style="border-top:1px solid var(--border)"></div>
+          <div class="switch-row">
+            <div>
+              <div style="font-weight:600;font-size:14.5px">打乱选项顺序</div>
+              <div class="deck-sub">随机重排各题 A–E 选项与答案序号，交卷按实际内容判分</div>
+            </div>
+            <button class="toggle-switch ${state.progress.shuffleOptions ? 'on' : ''}" data-action="toggle-shuffle-options"><span class="toggle-knob"></span></button>
+          </div>
         </div>
 
         <div class="card" style="background:var(--surface-alt);font-size:13px;color:var(--text-sec)">
@@ -1643,6 +1807,9 @@
           onTopicClickEnabled: false,
           showSubmitMulti: false,
           showRedo: false,
+          optionOrder: ex.optionOrders?.[q.id] || null,
+          shuffleOptionsEnabled: Boolean(ex.config.shuffleOptions),
+          canToggleShuffle: false,
         })}
       </main>
       <footer class="bottombar">
@@ -2143,6 +2310,7 @@
             <div class="modal-body">
               <div class="menu-list">
                 <button class="menu-item-btn" data-action="cycle-theme-modal"><span>🎨 主题模式</span><strong>${themeNames[state.progress.themeMode] || '跟随系统'}</strong></button>
+                <button class="menu-item-btn" data-action="toggle-shuffle-options"><span>🔀 打乱选项顺序</span><strong>${state.progress.shuffleOptions ? '已开启' : '已关闭'}</strong></button>
                 <button class="menu-item-btn" data-action="export-progress"><span>📤 导出学习进度备份（JSON）</span><span>›</span></button>
                 <button class="menu-item-btn" data-action="import-progress"><span>📥 导入学习进度备份（JSON）</span><span>›</span></button>
                 ${!isPortableMode() ? `<a class="menu-item-btn" style="text-decoration:none;color:inherit" href="./RadiationSafetyQuiz-Offline.html" download="辐射安全考核刷题-离线单文件版.html"><span>📦 下载单文件离线版（可隔空投送）</span><span>⬇</span></a>` : ''}
@@ -2229,6 +2397,10 @@
         render();
         break;
       }
+
+      case 'toggle-shuffle-options':
+        toggleShuffleOptions();
+        break;
 
       case 'open-more': state.modal = { type: 'more' }; renderModal(); break;
       case 'close-modal':
@@ -2349,7 +2521,7 @@
       case 'start-full-practice': startCategoryPractice(null, 'all', false, false, null); break;
       case 'start-study-all': startCategoryPractice(null, state.homeTypeFilter, false, true, null); break;
       case 'start-full-exam':
-        startMockExam({ title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: false, isFullBank: true, untimed: true });
+        startMockExam({ title: '全量通关模拟考（全部 623 题）', totalQuestions: 623, durationMinutes: 0, ratios: { publicPercent: 33, specBasicPercent: 48, specLawPercent: 19 }, passPercent: 60, prioritizeWeakQuestions: false, shuffleOptions: Boolean(state.progress.shuffleOptions), isFullBank: true, untimed: true });
         break;
       case 'set-home-type': state.homeTypeFilter = target.dataset.val; render(); break;
       case 'start-cat-seq': {
@@ -2394,6 +2566,13 @@
         if (state.practice && !state.practice.isExamReview) {
           delete state.practice.submittedAnswers[qid];
           delete state.practice.pendingSelections[qid];
+          if (state.progress.shuffleOptions) {
+            const targetQ = state.practice.questions.find((x) => x.id === qid);
+            if (targetQ) {
+              state.practice.optionOrders = state.practice.optionOrders || {};
+              state.practice.optionOrders[qid] = QuizEngine.generateShuffledOptionOrder(targetQ);
+            }
+          }
           render();
         }
         break;
@@ -2693,8 +2872,10 @@
       submitPracticeAnswer(q, session.pendingSelections[q.id] || new Set());
     } else {
       const keyMap = { '1': 'A', '2': 'B', '3': 'C', '4': 'D', '5': 'E', a: 'A', b: 'B', c: 'C', d: 'D', e: 'E' };
-      const lbl = keyMap[e.key.toLowerCase()];
-      if (lbl && q.options.some((o) => o.label === lbl)) {
+      const dispLbl = keyMap[e.key.toLowerCase()];
+      const resolved = dispLbl ? QuizEngine.resolveQuestionOptions(q, session.optionOrders?.[q.id]) : null;
+      const lbl = resolved ? resolved.displayToOriginal[dispLbl] : null;
+      if (lbl) {
         if (isPractice) selectPracticeOption(q, lbl);
         else {
           const cur = new Set(session.answers[q.id] || []);

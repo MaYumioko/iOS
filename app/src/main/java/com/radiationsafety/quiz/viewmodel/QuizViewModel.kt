@@ -39,6 +39,7 @@ data class PracticeSessionState(
     val isWrongBookSession: Boolean = false,
     val pendingSelections: Map<String, Set<String>> = emptyMap(),
     val submittedAnswers: Map<String, Set<String>> = emptyMap(),
+    val optionOrders: Map<String, List<String>> = emptyMap(),
 )
 
 data class ExamSessionState(
@@ -47,6 +48,7 @@ data class ExamSessionState(
     val currentIndex: Int = 0,
     val answers: Map<String, Set<String>> = emptyMap(),
     val flaggedIds: Set<String> = emptySet(),
+    val optionOrders: Map<String, List<String>> = emptyMap(),
     val remainingSeconds: Int = 3600,
     val elapsedSeconds: Int = 0,
     val isActive: Boolean = false,
@@ -123,6 +125,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             wrongIds = state.progress.wrongCountMap.keys,
             masteredIds = state.progress.masteredIds,
         )
+        val orders = if (state.progress.shuffleOptions) QuizEngine.generateOptionOrders(deck) else emptyMap()
         _uiState.update {
             it.copy(
                 practice = PracticeSessionState(
@@ -135,6 +138,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     sessionRevision = it.practice.sessionRevision + 1,
                     currentIndex = 0,
                     studyMode = studyMode,
+                    optionOrders = orders,
                 )
             )
         }
@@ -222,6 +226,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             append(if (category != null) category.weightDescription else "公共图片 + 专业基础 + 法律法规")
             if (isLimited) append(" · 本次 ${activeQuestions.size}/${pool.size} 题")
         }
+        val orders = if (state.progress.shuffleOptions) QuizEngine.generateOptionOrders(activeQuestions) else emptyMap()
         _uiState.update {
             it.copy(
                 practice = PracticeSessionState(
@@ -234,6 +239,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     sessionRevision = it.practice.sessionRevision + 1,
                     currentIndex = startIndex,
                     studyMode = studyMode,
+                    optionOrders = orders,
                 )
             )
         }
@@ -260,6 +266,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             if (categoryFilter != null) append(" · ${categoryFilter.shortName}")
             append(" · 共 ${list.size} 题")
         }
+        val orders = if (state.progress.shuffleOptions) QuizEngine.generateOptionOrders(list) else emptyMap()
         _uiState.update {
             it.copy(
                 practice = PracticeSessionState(
@@ -272,6 +279,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     sessionRevision = it.practice.sessionRevision + 1,
                     currentIndex = savedIdx,
                     studyMode = studyMode,
+                    optionOrders = orders,
                 )
             )
         }
@@ -284,6 +292,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             .filter { it.id in wrongMap }
             .filter { categoryFilter == null || it.category == categoryFilter.key }
             .sortedByDescending { wrongMap[it.id] ?: 0 }
+        val orders = if (state.progress.shuffleOptions) QuizEngine.generateOptionOrders(list) else emptyMap()
         _uiState.update {
             it.copy(
                 practice = PracticeSessionState(
@@ -297,6 +306,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     currentIndex = 0,
                     studyMode = studyMode,
                     isWrongBookSession = true,
+                    optionOrders = orders,
                 )
             )
         }
@@ -308,6 +318,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
         val list = state.allQuestions
             .filter { it.id in favs }
             .filter { categoryFilter == null || it.category == categoryFilter.key }
+        val orders = if (state.progress.shuffleOptions) QuizEngine.generateOptionOrders(list) else emptyMap()
         _uiState.update {
             it.copy(
                 practice = PracticeSessionState(
@@ -320,6 +331,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     sessionRevision = it.practice.sessionRevision + 1,
                     currentIndex = 0,
                     studyMode = studyMode,
+                    optionOrders = orders,
                 )
             )
         }
@@ -341,6 +353,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                 wrongIds = state.progress.wrongCountMap.keys,
                 masteredIds = state.progress.masteredIds,
             )
+            val orders = if (state.progress.shuffleOptions) QuizEngine.generateOptionOrders(deck) else emptyMap()
             _uiState.update { cur ->
                 val updatedProgress = cur.progress.copy(smartPracticeCount = safeCount)
                 progressStore.save(updatedProgress)
@@ -355,6 +368,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                         currentIndex = 0,
                         pendingSelections = emptyMap(),
                         submittedAnswers = emptyMap(),
+                        optionOrders = orders,
                     ),
                 )
             }
@@ -375,6 +389,13 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
         }
         val keptIds = resized.map { it.id }.toSet()
         val nextIndex = session.currentIndex.coerceIn(0, (resized.size - 1).coerceAtLeast(0))
+        val updatedOrders = if (state.progress.shuffleOptions) {
+            resized.associate { q ->
+                q.id to (session.optionOrders[q.id] ?: QuizEngine.generateShuffledOptionOrder(q))
+            }
+        } else {
+            emptyMap()
+        }
 
         _uiState.update { cur ->
             cur.copy(
@@ -385,6 +406,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     currentIndex = nextIndex,
                     pendingSelections = cur.practice.pendingSelections.filterKeys { it in keptIds },
                     submittedAnswers = cur.practice.submittedAnswers.filterKeys { it in keptIds },
+                    optionOrders = updatedOrders,
                 )
             )
         }
@@ -431,6 +453,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     studyMode = false,
                     isExamReview = true,
                     submittedAnswers = submitted,
+                    optionOrders = record.optionOrders,
                 )
             )
         }
@@ -529,10 +552,21 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
     fun redoPracticeQuestion(questionId: String) {
         _uiState.update { state ->
             if (state.practice.isExamReview) return@update state
+            val updatedOrders = if (state.progress.shuffleOptions) {
+                val targetQ = state.practice.questions.firstOrNull { it.id == questionId }
+                if (targetQ != null) {
+                    state.practice.optionOrders + (questionId to QuizEngine.generateShuffledOptionOrder(targetQ))
+                } else {
+                    state.practice.optionOrders
+                }
+            } else {
+                state.practice.optionOrders
+            }
             state.copy(
                 practice = state.practice.copy(
                     submittedAnswers = state.practice.submittedAnswers - questionId,
                     pendingSelections = state.practice.pendingSelections - questionId,
+                    optionOrders = updatedOrders,
                 )
             )
         }
@@ -549,6 +583,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             wrongIds = state.progress.wrongCountMap.keys,
             masteredIds = state.progress.masteredIds,
         )
+        val orders = if (config.shuffleOptions) QuizEngine.generateOptionOrders(questions) else emptyMap()
         val totalSeconds = if (config.untimed) 0 else config.durationMinutes * 60
         _uiState.update {
             it.copy(
@@ -558,6 +593,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
                     currentIndex = 0,
                     answers = emptyMap(),
                     flaggedIds = emptySet(),
+                    optionOrders = orders,
                     remainingSeconds = totalSeconds,
                     elapsedSeconds = 0,
                     isActive = true,
@@ -650,6 +686,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             questions = exam.questions,
             userAnswers = exam.answers,
             durationSeconds = exam.elapsedSeconds.coerceAtLeast(1),
+            optionOrders = exam.optionOrders,
         )
 
         // Auto-record wrong/unanswered/partial questions into wrong book & update mastery stats
@@ -721,6 +758,29 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAutoAdvanceOnCorrect(enabled: Boolean) {
         updateProgress { p -> p.copy(autoAdvanceOnCorrect = enabled) }
+    }
+
+    fun setShuffleOptions(enabled: Boolean) {
+        _uiState.update { state ->
+            val updatedProg = state.progress.copy(shuffleOptions = enabled)
+            progressStore.save(updatedProg)
+            val session = state.practice
+            val updatedPractice = if (session.questions.isNotEmpty() && !session.isExamReview && !session.deckKey.startsWith("preview_")) {
+                session.copy(
+                    optionOrders = if (enabled) QuizEngine.generateOptionOrders(session.questions) else emptyMap()
+                )
+            } else {
+                session
+            }
+            state.copy(
+                progress = updatedProg,
+                practice = updatedPractice,
+            )
+        }
+    }
+
+    fun toggleShuffleOptions() {
+        setShuffleOptions(!_uiState.value.progress.shuffleOptions)
     }
 
     fun cycleThemeMode() {

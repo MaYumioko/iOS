@@ -73,6 +73,30 @@ data class QuestionOption(
     val image: String? = null,
 )
 
+data class DisplayedOption(
+    val displayLabel: String,
+    val originalLabel: String,
+    val text: String = "",
+    val image: String? = null,
+)
+
+data class ResolvedQuestionOptions(
+    val options: List<DisplayedOption>,
+    val isShuffled: Boolean,
+    val originalToDisplay: Map<String, String>,
+    val displayToOriginal: Map<String, String>,
+) {
+    fun formatLabelsForDisplay(originalLabels: Collection<String>): String =
+        originalLabels
+            .map { originalToDisplay[it] ?: it }
+            .distinct()
+            .sorted()
+            .joinToString("、")
+
+    fun mappingSummary(): String =
+        options.joinToString(" · ") { "${it.displayLabel}=原${it.originalLabel}" }
+}
+
 enum class QuestionCategory(
     val key: String,
     val displayName: String,

@@ -68,7 +68,9 @@ import kotlin.math.roundToInt
 @Composable
 fun ExamSetupScreen(
     savedRatios: SubjectRatios,
+    shuffleOptions: Boolean,
     onUpdateRatios: (SubjectRatios) -> Unit,
+    onToggleShuffleOptions: (Boolean) -> Unit,
     onBack: () -> Unit,
     onStartExam: (ExamConfig) -> Unit,
 ) {
@@ -79,16 +81,17 @@ fun ExamSetupScreen(
     var prioritizeWeak by remember { mutableStateOf(false) }
 
     val activeConfig = when (selectedPreset) {
-        0 -> ExamConfig.STANDARD.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak)
-        1 -> ExamConfig.FULL_ALL.copy(prioritizeWeakQuestions = prioritizeWeak)
-        2 -> ExamConfig.QUICK_20.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak)
-        3 -> ExamConfig.FULL_80.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak)
+        0 -> ExamConfig.STANDARD.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
+        1 -> ExamConfig.FULL_ALL.copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
+        2 -> ExamConfig.QUICK_20.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
+        3 -> ExamConfig.FULL_80.withRatios(savedRatios).copy(prioritizeWeakQuestions = prioritizeWeak, shuffleOptions = shuffleOptions)
         else -> ExamConfig(
             title = "自定义模拟卷（${customCount.roundToInt()}题）",
             totalQuestions = customCount.roundToInt(),
             durationMinutes = customMinutes.roundToInt(),
             passPercent = 60,
             prioritizeWeakQuestions = prioritizeWeak,
+            shuffleOptions = shuffleOptions,
         ).withRatios(savedRatios)
     }
 
@@ -344,31 +347,53 @@ fun ExamSetupScreen(
                 }
             }
 
-            // Weak questions toggle
+            // Weak questions & shuffle options toggles
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("优先抽取错题与未做题", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            Text(
-                                text = "开启后按同等 30%/42%/28% 比例优先从薄弱题抽卷",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("优先抽取错题与未做题", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(
+                                    text = "开启后按当前各科占比优先从薄弱题抽卷",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = prioritizeWeak,
+                                onCheckedChange = { prioritizeWeak = it },
                             )
                         }
-                        Switch(
-                            checked = prioritizeWeak,
-                            onCheckedChange = { prioritizeWeak = it },
-                        )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("打乱选项顺序", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(
+                                    text = "随机重排各题 A–E 选项与答案序号，交卷按实际内容判分",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = shuffleOptions,
+                                onCheckedChange = onToggleShuffleOptions,
+                            )
+                        }
                     }
                 }
             }

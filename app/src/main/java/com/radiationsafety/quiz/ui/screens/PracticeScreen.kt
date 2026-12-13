@@ -61,6 +61,7 @@ fun PracticeScreen(
     onBack: () -> Unit,
     onSetIndex: (Int) -> Unit,
     onToggleStudyMode: () -> Unit,
+    onToggleShuffleOptions: () -> Unit,
     onSelectOption: (Question, String) -> Unit,
     onSubmitMulti: (Question) -> Unit,
     onRedoQuestion: (String) -> Unit,
@@ -308,6 +309,7 @@ fun PracticeScreen(
                 }
                 val showAnswer = session.studyMode || session.isExamReview || isSubmitted
                 val alreadyInThisTopic = q.topic.isNotBlank() && session.deckKey.startsWith("topic_${q.topic}_")
+                val canToggleShuffle = !session.isExamReview && !session.deckKey.startsWith("preview_")
 
                 QuestionCard(
                     question = q,
@@ -317,6 +319,8 @@ fun PracticeScreen(
                     isSubmitted = isSubmitted,
                     isFavorite = q.id in uiState.progress.favoriteIds,
                     wrongCount = uiState.progress.wrongCountMap[q.id] ?: 0,
+                    optionOrder = session.optionOrders[q.id],
+                    shuffleOptionsEnabled = uiState.progress.shuffleOptions,
                     onSelectOption = { label -> onSelectOption(q, label) },
                     onSubmitMulti = if (!session.studyMode && !session.isExamReview && !isSubmitted) {
                         { onSubmitMulti(q) }
@@ -329,6 +333,7 @@ fun PracticeScreen(
                         null
                     },
                     onToggleFavorite = { onToggleFavorite(q.id) },
+                    onToggleShuffleOptions = if (canToggleShuffle) onToggleShuffleOptions else null,
                     onOpenTopic = if (!alreadyInThisTopic && q.topic.isNotBlank()) {
                         { topic -> onOpenTopic(topic) }
                     } else {

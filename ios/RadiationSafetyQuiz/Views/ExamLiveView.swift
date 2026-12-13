@@ -57,6 +57,7 @@ struct ExamLiveView: View {
                         isFavorite: vm.progress.favoriteIds.contains(q.id),
                         isFlagged: exam.flaggedIds.contains(q.id),
                         showFlagButton: true,
+                        optionOrder: exam.optionOrders[q.id],
                         onSelectOption: { label in vm.selectExamOption(question: q, optionLabel: label) },
                         onSubmitMulti: nil,
                         onToggleFavorite: { vm.toggleFavorite(q.id) },

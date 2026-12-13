@@ -15,6 +15,7 @@ struct PracticeSessionState: Equatable {
     var isWrongBookSession: Bool = false
     var pendingSelections: [String: Set<String>] = [:]
     var submittedAnswers: [String: Set<String>] = [:]
+    var optionOrders: [String: [String]] = [:]
 }
 
 struct ExamSessionState: Equatable {
@@ -23,6 +24,7 @@ struct ExamSessionState: Equatable {
     var currentIndex: Int = 0
     var answers: [String: Set<String>] = [:]
     var flaggedIds: Set<String> = []
+    var optionOrders: [String: [String]] = [:]
     var remainingSeconds: Int = 3600
     var elapsedSeconds: Int = 0
     var isActive: Bool = false
@@ -113,6 +115,7 @@ final class QuizViewModel: ObservableObject {
             wrongIds: Set(progress.wrongCountMap.keys),
             masteredIds: progress.masteredIds
         )
+        let orders = progress.shuffleOptions ? QuizEngine.generateOptionOrders(for: deck) : [:]
         practice = PracticeSessionState(
             deckKey: "weighted_smart",
             title: studyMode ? "智能背题（\(deck.count)题）" : "智能刷题（\(deck.count)题）",
@@ -122,7 +125,8 @@ final class QuizViewModel: ObservableObject {
             isSmartWeighted: true,
             sessionRevision: practice.sessionRevision + 1,
             currentIndex: 0,
-            studyMode: studyMode
+            studyMode: studyMode,
+            optionOrders: orders
         )
         showPracticeCover = true
     }
@@ -205,6 +209,7 @@ final class QuizViewModel: ObservableObject {
         var subtitle = category?.weightDescription ?? "公共图片 + 专业基础 + 法律法规"
         if isLimited { subtitle += " · 本次 \(activeQuestions.count)/\(pool.count) 题" }
 
+        let orders = progress.shuffleOptions ? QuizEngine.generateOptionOrders(for: activeQuestions) : [:]
         practice = PracticeSessionState(
             deckKey: deckKey,
             title: title,
@@ -214,7 +219,8 @@ final class QuizViewModel: ObservableObject {
             isSmartWeighted: false,
             sessionRevision: practice.sessionRevision + 1,
             currentIndex: startIndex,
-            studyMode: studyMode
+            studyMode: studyMode,
+            optionOrders: orders
         )
         showPracticeCover = true
     }
@@ -240,6 +246,7 @@ final class QuizViewModel: ObservableObject {
         if let cat = categoryFilter { subtitle += " · \(cat.shortName)" }
         subtitle += " · 共 \(list.count) 题"
 
+        let orders = progress.shuffleOptions ? QuizEngine.generateOptionOrders(for: list) : [:]
         practice = PracticeSessionState(
             deckKey: deckKey,
             title: topic,
@@ -249,7 +256,8 @@ final class QuizViewModel: ObservableObject {
             isSmartWeighted: false,
             sessionRevision: practice.sessionRevision + 1,
             currentIndex: savedIdx,
-            studyMode: studyMode
+            studyMode: studyMode,
+            optionOrders: orders
         )
         showPracticeCover = true
     }
@@ -261,6 +269,7 @@ final class QuizViewModel: ObservableObject {
             .filter { categoryFilter == nil || $0.category == categoryFilter!.key }
             .sorted { (wrongMap[$0.id] ?? 0) > (wrongMap[$1.id] ?? 0) }
 
+        let orders = progress.shuffleOptions ? QuizEngine.generateOptionOrders(for: list) : [:]
         practice = PracticeSessionState(
             deckKey: "wrong_book_\(categoryFilter?.key ?? "all")",
             title: "错题重练" + (categoryFilter.map { " · \($0.shortName)" } ?? ""),
@@ -271,7 +280,8 @@ final class QuizViewModel: ObservableObject {
             sessionRevision: practice.sessionRevision + 1,
             currentIndex: 0,
             studyMode: studyMode,
-            isWrongBookSession: true
+            isWrongBookSession: true,
+            optionOrders: orders
         )
         showPracticeCover = true
     }
@@ -282,6 +292,7 @@ final class QuizViewModel: ObservableObject {
             .filter { favs.contains($0.id) }
             .filter { categoryFilter == nil || $0.category == categoryFilter!.key }
 
+        let orders = progress.shuffleOptions ? QuizEngine.generateOptionOrders(for: list) : [:]
         practice = PracticeSessionState(
             deckKey: "favorites_\(categoryFilter?.key ?? "all")",
             title: "收藏专练" + (categoryFilter.map { " · \($0.shortName)" } ?? ""),
@@ -291,7 +302,8 @@ final class QuizViewModel: ObservableObject {
             isSmartWeighted: false,
             sessionRevision: practice.sessionRevision + 1,
             currentIndex: 0,
-            studyMode: studyMode
+            studyMode: studyMode,
+            optionOrders: orders
         )
         showPracticeCover = true
     }
@@ -339,7 +351,8 @@ final class QuizViewModel: ObservableObject {
             currentIndex: 0,
             studyMode: false,
             isExamReview: true,
-            submittedAnswers: submitted
+            submittedAnswers: submitted,
+            optionOrders: record.optionOrders
         )
         showExamCover = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -370,6 +383,7 @@ final class QuizViewModel: ObservableObject {
             practice.currentIndex = 0
             practice.pendingSelections = [:]
             practice.submittedAnswers = [:]
+            practice.optionOrders = progress.shuffleOptions ? QuizEngine.generateOptionOrders(for: deck) : [:]
             return
         }
 
@@ -387,12 +401,19 @@ final class QuizViewModel: ObservableObject {
             resized = Array((practice.questions + extras).prefix(safeCount))
         }
         let keptIds = Set(resized.map { $0.id })
+        var nextOrders: [String: [String]] = [:]
+        if progress.shuffleOptions {
+            for q in resized {
+                nextOrders[q.id] = practice.optionOrders[q.id] ?? QuizEngine.generateShuffledOptionOrder(for: q)
+            }
+        }
         practice.questions = resized
         practice.sourcePool = pool
         practice.sessionRevision += 1
         practice.currentIndex = min(max(practice.currentIndex, 0), max(resized.count - 1, 0))
         practice.pendingSelections = practice.pendingSelections.filter { keptIds.contains($0.key) }
         practice.submittedAnswers = practice.submittedAnswers.filter { keptIds.contains($0.key) }
+        practice.optionOrders = nextOrders
     }
 
     func setPracticeIndex(_ index: Int) {
@@ -460,6 +481,9 @@ final class QuizViewModel: ObservableObject {
         if practice.isExamReview { return }
         practice.submittedAnswers.removeValue(forKey: questionId)
         practice.pendingSelections.removeValue(forKey: questionId)
+        if progress.shuffleOptions, let q = practice.questions.first(where: { $0.id == questionId }) {
+            practice.optionOrders[questionId] = QuizEngine.generateShuffledOptionOrder(for: q)
+        }
     }
 
     // MARK: - Mock Exam Mode
@@ -472,6 +496,7 @@ final class QuizViewModel: ObservableObject {
             wrongIds: Set(progress.wrongCountMap.keys),
             masteredIds: progress.masteredIds
         )
+        let orders = config.shuffleOptions ? QuizEngine.generateOptionOrders(for: qs) : [:]
         let totalSec = config.untimed ? 0 : config.durationMinutes * 60
         exam = ExamSessionState(
             config: config,
@@ -479,6 +504,7 @@ final class QuizViewModel: ObservableObject {
             currentIndex: 0,
             answers: [:],
             flaggedIds: [],
+            optionOrders: orders,
             remainingSeconds: totalSec,
             elapsedSeconds: 0,
             isActive: true,
@@ -567,7 +593,8 @@ final class QuizViewModel: ObservableObject {
             config: exam.config,
             questions: exam.questions,
             userAnswers: exam.answers,
-            durationSeconds: max(exam.elapsedSeconds, 1)
+            durationSeconds: max(exam.elapsedSeconds, 1),
+            optionOrders: exam.optionOrders
         )
 
         let examQs = exam.questions
@@ -628,6 +655,17 @@ final class QuizViewModel: ObservableObject {
 
     func setRemoveWrongWhenMastered(_ enabled: Bool) {
         mutateProgress { $0.removeWrongWhenMastered = enabled }
+    }
+
+    func setShuffleOptions(_ enabled: Bool) {
+        mutateProgress { $0.shuffleOptions = enabled }
+        if !practice.questions.isEmpty && !practice.isExamReview && !practice.deckKey.hasPrefix("preview_") {
+            practice.optionOrders = enabled ? QuizEngine.generateOptionOrders(for: practice.questions) : [:]
+        }
+    }
+
+    func toggleShuffleOptions() {
+        setShuffleOptions(!progress.shuffleOptions)
     }
 
     func cycleThemeMode() {

@@ -2,11 +2,14 @@ package com.radiationsafety.quiz.engine
 
 import com.radiationsafety.quiz.model.AnswerStatus
 import com.radiationsafety.quiz.model.CategoryScoreSummary
+import com.radiationsafety.quiz.model.DisplayedOption
 import com.radiationsafety.quiz.model.ExamConfig
 import com.radiationsafety.quiz.model.ExamQuota
 import com.radiationsafety.quiz.model.ExamRecord
 import com.radiationsafety.quiz.model.Question
 import com.radiationsafety.quiz.model.QuestionCategory
+import com.radiationsafety.quiz.model.QuestionOption
+import com.radiationsafety.quiz.model.ResolvedQuestionOptions
 import com.radiationsafety.quiz.model.ScoringResult
 import com.radiationsafety.quiz.model.SubjectRatios
 import kotlin.math.ceil
@@ -15,6 +18,100 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 object QuizEngine {
+
+    private val DISPLAY_LABELS = listOf("A", "B", "C", "D", "E", "F", "G", "H")
+
+    private fun displayLabelForIndex(index: Int): String =
+        if (index in DISPLAY_LABELS.indices) DISPLAY_LABELS[index] else ('A' + index).toString()
+
+    /**
+     * 识别“以上均正确 / 以上全错 / 上述所有”等依赖位置在末尾的选项，打乱时将其固定在末尾。
+     */
+    fun isTailAnchorOption(option: QuestionOption): Boolean {
+        if (!option.image.isNullOrBlank()) return false
+        val trimmed = option.text.trim()
+        return trimmed.startsWith("以上") || trimmed.startsWith("上述")
+    }
+
+    /**
+     * 为单道题生成打乱后的原选项序号排列（如 ["C", "A", "D", "B"]）。
+     * - 自动固定末尾的“以上/上述”选项
+     * - 保证可打乱部分 >= 2 项时一定改变原顺序
+     */
+    fun generateShuffledOptionOrder(
+        question: Question,
+        random: Random = Random.Default,
+    ): List<String> {
+        val originalLabels = question.options.map { it.label }
+        if (originalLabels.size <= 1) return originalLabels
+
+        var splitIndex = question.options.size
+        while (splitIndex > 0 && isTailAnchorOption(question.options[splitIndex - 1])) {
+            splitIndex--
+        }
+        val shufflable = originalLabels.subList(0, splitIndex)
+        val pinnedTail = originalLabels.subList(splitIndex, originalLabels.size)
+
+        if (shufflable.size <= 1) return originalLabels
+
+        var shuffled = shufflable.shuffled(random)
+        var attempts = 0
+        while (shuffled == shufflable && attempts < 8) {
+            shuffled = shufflable.shuffled(random)
+            attempts++
+        }
+        if (shuffled == shufflable) {
+            shuffled = shufflable.drop(1) + shufflable.first()
+        }
+        return shuffled + pinnedTail
+    }
+
+    /**
+     * 批量为整组题目生成打乱后的选项映射表。
+     */
+    fun generateOptionOrders(
+        questions: List<Question>,
+        random: Random = Random.Default,
+    ): Map<String, List<String>> =
+        questions.associate { q -> q.id to generateShuffledOptionOrder(q, random) }
+
+    /**
+     * 根据给定的选项顺序（null 或无效时回退原顺序）解析当前展示选项及原序号 <-> 展示序号双向映射。
+     */
+    fun resolveQuestionOptions(
+        question: Question,
+        optionOrder: List<String>? = null,
+    ): ResolvedQuestionOptions {
+        val originalLabels = question.options.map { it.label }
+        val optionByLabel = question.options.associateBy { it.label }
+        val validOrder = optionOrder != null &&
+            optionOrder.size == question.options.size &&
+            optionOrder.toSet() == originalLabels.toSet()
+
+        val effectiveOrder = if (validOrder) optionOrder!! else originalLabels
+        val isShuffled = validOrder && effectiveOrder != originalLabels
+
+        val origToDisp = LinkedHashMap<String, String>(effectiveOrder.size)
+        val dispToOrig = LinkedHashMap<String, String>(effectiveOrder.size)
+        val displayed = effectiveOrder.mapIndexed { idx, origLabel ->
+            val opt = optionByLabel.getValue(origLabel)
+            val dispLabel = if (isShuffled) displayLabelForIndex(idx) else opt.label
+            origToDisp[opt.label] = dispLabel
+            dispToOrig[dispLabel] = opt.label
+            DisplayedOption(
+                displayLabel = dispLabel,
+                originalLabel = opt.label,
+                text = opt.text,
+                image = opt.image,
+            )
+        }
+        return ResolvedQuestionOptions(
+            options = displayed,
+            isShuffled = isShuffled,
+            originalToDisplay = origToDisp,
+            displayToOriginal = dispToOrig,
+        )
+    }
 
     /**
      * 严格按官方题库说明判分：
@@ -312,6 +409,7 @@ object QuizEngine {
         questions: List<Question>,
         userAnswers: Map<String, Set<String>>,
         durationSeconds: Int,
+        optionOrders: Map<String, List<String>> = emptyMap(),
     ): ExamRecord {
         var earnedScore = 0
         var maxScore = 0
@@ -390,6 +488,7 @@ object QuizEngine {
             userAnswers = questions.associate { q ->
                 q.id to userAnswers[q.id].orEmpty().sorted()
             },
+            optionOrders = optionOrders.filterKeys { id -> questions.any { it.id == id } },
         )
     }
 }

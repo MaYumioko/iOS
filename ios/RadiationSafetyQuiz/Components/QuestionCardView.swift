@@ -10,17 +10,21 @@ struct QuestionCardView: View {
     var isFlagged: Bool = false
     var showFlagButton: Bool = false
     var wrongCount: Int = 0
+    var optionOrder: [String]? = nil
+    var shuffleOptionsEnabled: Bool = false
     let onSelectOption: (String) -> Void
     var onSubmitMulti: (() -> Void)? = nil
     var onRedo: (() -> Void)? = nil
     let onToggleFavorite: () -> Void
     var onToggleFlag: (() -> Void)? = nil
+    var onToggleShuffleOptions: (() -> Void)? = nil
     var onOpenTopic: ((String) -> Void)? = nil
 
     @State private var zoomItem: ZoomImageItem? = nil
 
     var body: some View {
         let catColor = AppTheme.categoryColor(question.questionCategory)
+        let resolved = QuizEngine.resolveQuestionOptions(question, optionOrder: optionOrder)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -80,9 +84,46 @@ struct QuestionCardView: View {
                     .foregroundColor(.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("原题号：\(question.questionCategory.shortName) 第 \(question.number) 题")
-                    .font(.system(size: 12))
-                    .foregroundColor(.secondary)
+                HStack(spacing: 8) {
+                    Text("原题号：\(question.questionCategory.shortName) 第 \(question.number) 题")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+
+                    Spacer()
+
+                    if let onToggleShuffle = onToggleShuffleOptions {
+                        Button(action: onToggleShuffle) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "shuffle")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(shuffleOptionsEnabled ? "选项乱序：开" : "打乱选项")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                            }
+                            .foregroundColor(shuffleOptionsEnabled ? AppTheme.tealPrimary : .secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(shuffleOptionsEnabled ? AppTheme.tealPrimary.opacity(0.14) : AppTheme.subtleFill)
+                            .cornerRadius(8)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(shuffleOptionsEnabled ? AppTheme.tealPrimary.opacity(0.45) : Color.clear, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    } else if resolved.isShuffled {
+                        HStack(spacing: 3) {
+                            Image(systemName: "shuffle")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text("选项已乱序")
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundColor(AppTheme.tealPrimary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(AppTheme.tealPrimary.opacity(0.13))
+                        .cornerRadius(7)
+                    }
+                }
 
                 // Stem images
                 if !question.stemImages.isEmpty {
@@ -96,13 +137,13 @@ struct QuestionCardView: View {
                 // Options
                 if question.hasOptionImages {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(question.options) { opt in
+                        ForEach(resolved.options) { opt in
                             imageOptionCard(opt)
                         }
                     }
                 } else {
                     VStack(spacing: 10) {
-                        ForEach(question.options) { opt in
+                        ForEach(resolved.options) { opt in
                             textOptionRow(opt)
                         }
                     }
@@ -113,7 +154,7 @@ struct QuestionCardView: View {
                     Button(action: submit) {
                         Text(selectedOptions.isEmpty
                              ? "请选择至少一项后提交"
-                             : "确认提交（已选 \(selectedOptions.sorted().joined(separator: "、"))）")
+                             : "确认提交（已选 \(resolved.formatLabelsForDisplay(selectedOptions))）")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
@@ -128,10 +169,10 @@ struct QuestionCardView: View {
 
                 // Answer feedback + Knowledge explanation
                 if showAnswer {
-                    answerFeedbackCard
+                    answerFeedbackCard(resolved: resolved)
 
                     if question.hasExplanation {
-                        knowledgeExplanationCard
+                        knowledgeExplanationCard(resolved: resolved)
                     }
                 }
 
@@ -190,16 +231,16 @@ struct QuestionCardView: View {
         .buttonStyle(.plain)
     }
 
-    private func textOptionRow(_ opt: QuestionOption) -> some View {
-        let isSelected = selectedOptions.contains(opt.label)
-        let isCorrect = question.answerSet.contains(opt.label)
+    private func textOptionRow(_ opt: DisplayedOption) -> some View {
+        let isSelected = selectedOptions.contains(opt.originalLabel)
+        let isCorrect = question.answerSet.contains(opt.originalLabel)
         let style = resolveOptionStyle(isSelected: isSelected, isCorrect: isCorrect)
 
         return Button(action: {
-            if !showAnswer { onSelectOption(opt.label) }
+            if !showAnswer { onSelectOption(opt.originalLabel) }
         }) {
             HStack(alignment: .center, spacing: 12) {
-                Text(opt.label)
+                Text(opt.displayLabel)
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(style.badgeFg)
                     .frame(width: 30, height: 30)
@@ -236,9 +277,9 @@ struct QuestionCardView: View {
         .buttonStyle(.plain)
     }
 
-    private func imageOptionCard(_ opt: QuestionOption) -> some View {
-        let isSelected = selectedOptions.contains(opt.label)
-        let isCorrect = question.answerSet.contains(opt.label)
+    private func imageOptionCard(_ opt: DisplayedOption) -> some View {
+        let isSelected = selectedOptions.contains(opt.originalLabel)
+        let isCorrect = question.answerSet.contains(opt.originalLabel)
         let style = resolveOptionStyle(isSelected: isSelected, isCorrect: isCorrect)
 
         return VStack(spacing: 8) {
@@ -261,7 +302,7 @@ struct QuestionCardView: View {
 
                 if let imgFile = opt.image, !imgFile.isEmpty {
                     Button(action: {
-                        let cap = "选项 \(opt.label)" + (opt.text.isEmpty ? "" : "：\(opt.text)")
+                        let cap = "选项 \(opt.displayLabel)" + (opt.text.isEmpty ? "" : "：\(opt.text)")
                         zoomItem = ZoomImageItem(fileName: imgFile, caption: cap)
                     }) {
                         Image(systemName: "plus.magnifyingglass")
@@ -277,14 +318,14 @@ struct QuestionCardView: View {
             }
 
             HStack(spacing: 6) {
-                Text(opt.label)
+                Text(opt.displayLabel)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(style.badgeFg)
                     .frame(width: 26, height: 26)
                     .background(style.badgeBg)
                     .cornerRadius(question.isMulti ? 6 : 13)
 
-                Text(opt.text.isEmpty ? "选项 \(opt.label)" : opt.text)
+                Text(opt.text.isEmpty ? "选项 \(opt.displayLabel)" : opt.text)
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundColor(.primary)
                     .lineLimit(2)
@@ -309,7 +350,7 @@ struct QuestionCardView: View {
                 .stroke(style.border, lineWidth: (isSelected || (showAnswer && isCorrect)) ? 2 : 1)
         )
         .onTapGesture {
-            if !showAnswer { onSelectOption(opt.label) }
+            if !showAnswer { onSelectOption(opt.originalLabel) }
         }
     }
 
@@ -332,8 +373,10 @@ struct QuestionCardView: View {
         }
     }
 
-    private var answerFeedbackCard: some View {
+    private func answerFeedbackCard(resolved: ResolvedQuestionOptions) -> some View {
         let scoring = isSubmitted ? QuizEngine.scoreQuestion(question, selected: selectedOptions) : nil
+        let displayCorrectAnswer = resolved.formatLabelsForDisplay(question.answer)
+        let displayUserAnswer = selectedOptions.isEmpty ? "未选" : resolved.formatLabelsForDisplay(selectedOptions)
         let (bg, accent, icon, headline): (Color, Color, String, String) = {
             guard let s = scoring else {
                 return (AppTheme.tealPrimary.opacity(0.12), AppTheme.tealPrimary, "book.fill", "背题模式 · 参考答案")
@@ -376,16 +419,21 @@ struct QuestionCardView: View {
             }
 
             HStack(spacing: 16) {
-                Text("正确答案：\(question.formattedAnswer)")
+                Text("正确答案：\(displayCorrectAnswer)")
                     .font(.system(size: 14.5, weight: .bold))
                     .foregroundColor(AppTheme.correctGreen)
 
                 if isSubmitted {
-                    let yours = selectedOptions.isEmpty ? "未选" : selectedOptions.sorted().joined(separator: "、")
-                    Text("你的作答：\(yours)")
+                    Text("你的作答：\(displayUserAnswer)")
                         .font(.system(size: 14.5, weight: .medium))
                         .foregroundColor(.primary)
                 }
+            }
+
+            if resolved.isShuffled {
+                Text("选项已打乱 · 原题答案：\(question.formattedAnswer)")
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
             }
 
             if question.isMulti {
@@ -404,7 +452,7 @@ struct QuestionCardView: View {
         )
     }
 
-    private var knowledgeExplanationCard: some View {
+    private func knowledgeExplanationCard(resolved: ResolvedQuestionOptions) -> some View {
         let canJump = onOpenTopic != nil && !question.topic.isEmpty
 
         return VStack(alignment: .leading, spacing: 10) {
@@ -450,6 +498,16 @@ struct QuestionCardView: View {
             }
 
             if !question.explanation.isEmpty {
+                if resolved.isShuffled {
+                    Text("选项已乱序（\(resolved.mappingSummary())），解析中若提及字母对应原题序号。")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AppTheme.subtleFill)
+                        .cornerRadius(8)
+                }
                 Text(question.explanation)
                     .font(.system(size: 14.5))
                     .lineSpacing(5)

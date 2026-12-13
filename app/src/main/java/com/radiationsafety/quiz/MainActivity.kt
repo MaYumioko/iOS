@@ -100,7 +100,9 @@ fun RadiationSafetyApp(viewModel: QuizViewModel = viewModel()) {
                         uiState = uiState,
                         onOpenExamSetup = { navController.navigate(Routes.EXAM_SETUP) },
                         onStartFullBankExam = {
-                            viewModel.startMockExam(ExamConfig.FULL_ALL)
+                            viewModel.startMockExam(
+                                ExamConfig.FULL_ALL.copy(shuffleOptions = uiState.progress.shuffleOptions)
+                            )
                             navController.navigate(Routes.EXAM_LIVE)
                         },
                         onStartSmartPractice = {
@@ -110,6 +112,7 @@ fun RadiationSafetyApp(viewModel: QuizViewModel = viewModel()) {
                         onUpdateRatios = { viewModel.updateSubjectRatios(it) },
                         onUpdateSmartPracticeCount = { viewModel.updateSmartPracticeCount(it) },
                         onUpdateCategoryPracticeLimit = { viewModel.updateCategoryPracticeLimit(it) },
+                        onToggleShuffleOptions = { viewModel.setShuffleOptions(it) },
                         onStartCategory = { category, typeFilter, shuffled, studyMode, limit ->
                             viewModel.startCategoryPractice(
                                 category = category,
@@ -136,6 +139,7 @@ fun RadiationSafetyApp(viewModel: QuizViewModel = viewModel()) {
                         onBack = { navController.popBackStack() },
                         onSetIndex = { viewModel.setPracticeIndex(it) },
                         onToggleStudyMode = { viewModel.togglePracticeStudyMode() },
+                        onToggleShuffleOptions = { viewModel.toggleShuffleOptions() },
                         onSelectOption = { q, label -> viewModel.selectPracticeOption(q, label) },
                         onSubmitMulti = { q -> viewModel.submitMultiPracticeAnswer(q) },
                         onRedoQuestion = { id -> viewModel.redoPracticeQuestion(id) },
@@ -167,7 +171,9 @@ fun RadiationSafetyApp(viewModel: QuizViewModel = viewModel()) {
                 composable(Routes.EXAM_SETUP) {
                     ExamSetupScreen(
                         savedRatios = uiState.progress.subjectRatios,
+                        shuffleOptions = uiState.progress.shuffleOptions,
                         onUpdateRatios = { viewModel.updateSubjectRatios(it) },
+                        onToggleShuffleOptions = { viewModel.setShuffleOptions(it) },
                         onBack = { navController.popBackStack() },
                         onStartExam = { config ->
                             viewModel.startMockExam(config)

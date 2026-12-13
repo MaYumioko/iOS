@@ -2,6 +2,107 @@ import Foundation
 
 struct QuizEngine {
 
+    private static let displayLabels = ["A", "B", "C", "D", "E", "F", "G", "H"]
+
+    private static func displayLabel(for index: Int) -> String {
+        if index >= 0 && index < displayLabels.count {
+            return displayLabels[index]
+        }
+        return String(UnicodeScalar(65 + index) ?? UnicodeScalar(65)!)
+    }
+
+    static func isTailAnchorOption(_ option: QuestionOption) -> Bool {
+        if let img = option.image, !img.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return false
+        }
+        let trimmed = option.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasPrefix("以上") || trimmed.hasPrefix("上述")
+    }
+
+    static func generateShuffledOptionOrder(for question: Question) -> [String] {
+        let originalLabels = question.options.map { $0.label }
+        if originalLabels.count <= 1 { return originalLabels }
+
+        var splitIndex = question.options.count
+        while splitIndex > 0 && isTailAnchorOption(question.options[splitIndex - 1]) {
+            splitIndex -= 1
+        }
+        let shufflable = Array(originalLabels[..<splitIndex])
+        let pinnedTail = Array(originalLabels[splitIndex...])
+
+        if shufflable.count <= 1 { return originalLabels }
+
+        var shuffled = shufflable.shuffled()
+        var attempts = 0
+        while shuffled == shufflable && attempts < 8 {
+            shuffled = shufflable.shuffled()
+            attempts += 1
+        }
+        if shuffled == shufflable {
+            shuffled = Array(shufflable.dropFirst()) + [shufflable[0]]
+        }
+        return shuffled + pinnedTail
+    }
+
+    static func generateOptionOrders(for questions: [Question]) -> [String: [String]] {
+        var result: [String: [String]] = [:]
+        result.reserveCapacity(questions.count)
+        for q in questions {
+            result[q.id] = generateShuffledOptionOrder(for: q)
+        }
+        return result
+    }
+
+    static func resolveQuestionOptions(
+        _ question: Question,
+        optionOrder: [String]? = nil
+    ) -> ResolvedQuestionOptions {
+        let originalLabels = question.options.map { $0.label }
+        var optionByLabel: [String: QuestionOption] = [:]
+        for opt in question.options {
+            optionByLabel[opt.label] = opt
+        }
+
+        let validOrder: Bool
+        if let order = optionOrder,
+           order.count == question.options.count,
+           Set(order) == Set(originalLabels) {
+            validOrder = true
+        } else {
+            validOrder = false
+        }
+
+        let effectiveOrder = validOrder ? optionOrder! : originalLabels
+        let isShuffled = validOrder && effectiveOrder != originalLabels
+
+        var origToDisp: [String: String] = [:]
+        var dispToOrig: [String: String] = [:]
+        var displayed: [DisplayedOption] = []
+        displayed.reserveCapacity(effectiveOrder.count)
+
+        for (idx, origLabel) in effectiveOrder.enumerated() {
+            guard let opt = optionByLabel[origLabel] else { continue }
+            let dispLabel = isShuffled ? displayLabel(for: idx) : opt.label
+            origToDisp[opt.label] = dispLabel
+            dispToOrig[dispLabel] = opt.label
+            displayed.append(
+                DisplayedOption(
+                    displayLabel: dispLabel,
+                    originalLabel: opt.label,
+                    text: opt.text,
+                    image: opt.image
+                )
+            )
+        }
+
+        return ResolvedQuestionOptions(
+            options: displayed,
+            isShuffled: isShuffled,
+            originalToDisplay: origToDisp,
+            displayToOriginal: dispToOrig
+        )
+    }
+
     static func scoreQuestion(_ question: Question, selected: Set<String>) -> ScoringResult {
         let maxPts = question.maxPoints
         if selected.isEmpty {
@@ -272,7 +373,8 @@ struct QuizEngine {
         config: ExamConfig,
         questions: [Question],
         userAnswers: [String: Set<String>],
-        durationSeconds: Int
+        durationSeconds: Int,
+        optionOrders: [String: [String]] = [:]
     ) -> ExamRecord {
         var earnedScore = 0
         var maxScore = 0
@@ -337,6 +439,9 @@ struct QuizEngine {
             answerSnapshot[q.id] = Array(userAnswers[q.id] ?? []).sorted()
         }
 
+        let qIdSet = Set(questions.map { $0.id })
+        let filteredOrders = optionOrders.filter { qIdSet.contains($0.key) }
+
         return ExamRecord(
             id: examId,
             timestampMillis: timestampMillis,
@@ -354,7 +459,8 @@ struct QuizEngine {
             multiTotal: multiTotal,
             categoryBreakdown: breakdown,
             questionIds: questions.map { $0.id },
-            userAnswers: answerSnapshot
+            userAnswers: answerSnapshot,
+            optionOrders: filteredOrders
         )
     }
 }

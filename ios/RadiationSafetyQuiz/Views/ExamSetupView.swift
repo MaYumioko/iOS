@@ -11,22 +11,27 @@ struct ExamSetupView: View {
 
     private var activeConfig: ExamConfig {
         let ratios = vm.progress.subjectRatios
+        let shuffleOpts = vm.progress.shuffleOptions
         switch selectedPreset {
         case 0:
             var c = ExamConfig.standard.withRatios(ratios)
             c.prioritizeWeakQuestions = prioritizeWeak
+            c.shuffleOptions = shuffleOpts
             return c
         case 1:
             var c = ExamConfig.fullAll
             c.prioritizeWeakQuestions = prioritizeWeak
+            c.shuffleOptions = shuffleOpts
             return c
         case 2:
             var c = ExamConfig.quick20.withRatios(ratios)
             c.prioritizeWeakQuestions = prioritizeWeak
+            c.shuffleOptions = shuffleOpts
             return c
         case 3:
             var c = ExamConfig.full80.withRatios(ratios)
             c.prioritizeWeakQuestions = prioritizeWeak
+            c.shuffleOptions = shuffleOpts
             return c
         default:
             var c = ExamConfig(
@@ -34,9 +39,11 @@ struct ExamSetupView: View {
                 totalQuestions: Int(customCount.rounded()),
                 durationMinutes: Int(customMinutes.rounded()),
                 passPercent: 60,
-                prioritizeWeakQuestions: prioritizeWeak
+                prioritizeWeakQuestions: prioritizeWeak,
+                shuffleOptions: shuffleOpts
             ).withRatios(ratios)
             c.prioritizeWeakQuestions = prioritizeWeak
+            c.shuffleOptions = shuffleOpts
             return c
         }
     }
@@ -198,15 +205,36 @@ struct ExamSetupView: View {
                     .cornerRadius(16)
                     .overlay(RoundedRectangle(cornerRadius: 16).stroke(AppTheme.borderColor, lineWidth: 1))
 
-                    // Weak questions toggle
-                    Toggle(isOn: $prioritizeWeak) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("优先抽取错题与未做题")
-                                .font(.system(size: 15, weight: .semibold))
-                            Text("开启后按当前各科占比优先从薄弱题抽卷")
-                                .font(.system(size: 12))
-                                .foregroundColor(.secondary)
+                    // Weak questions & shuffle options toggles
+                    VStack(spacing: 12) {
+                        Toggle(isOn: $prioritizeWeak) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("优先抽取错题与未做题")
+                                    .font(.system(size: 15, weight: .semibold))
+                                Text("开启后按当前各科占比优先从薄弱题抽卷")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
                         }
+                        .toggleStyle(SwitchToggleStyle(tint: AppTheme.tealPrimary))
+
+                        Divider()
+
+                        Toggle(
+                            isOn: Binding(
+                                get: { vm.progress.shuffleOptions },
+                                set: { vm.setShuffleOptions($0) }
+                            )
+                        ) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("打乱选项顺序")
+                                    .font(.system(size: 15, weight: .semibold))
+                                Text("随机重排各题 A–E 选项与答案序号，交卷按实际内容判分")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .toggleStyle(SwitchToggleStyle(tint: AppTheme.tealPrimary))
                     }
                     .padding(14)
                     .background(AppTheme.cardBackground)

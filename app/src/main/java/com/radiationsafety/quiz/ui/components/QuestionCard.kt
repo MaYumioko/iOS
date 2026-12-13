@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.OutlinedFlag
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Button
@@ -63,9 +64,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.radiationsafety.quiz.engine.QuizEngine
 import com.radiationsafety.quiz.model.AnswerStatus
+import com.radiationsafety.quiz.model.DisplayedOption
 import com.radiationsafety.quiz.model.Question
 import com.radiationsafety.quiz.model.QuestionCategory
-import com.radiationsafety.quiz.model.QuestionOption
+import com.radiationsafety.quiz.model.ResolvedQuestionOptions
 import com.radiationsafety.quiz.ui.theme.BasicBadgeColor
 import com.radiationsafety.quiz.ui.theme.CorrectGreen
 import com.radiationsafety.quiz.ui.theme.CorrectGreenBg
@@ -87,15 +89,21 @@ fun QuestionCard(
     isFlagged: Boolean = false,
     showFlagButton: Boolean = false,
     wrongCount: Int = 0,
+    optionOrder: List<String>? = null,
+    shuffleOptionsEnabled: Boolean = false,
     onSelectOption: (String) -> Unit,
     onSubmitMulti: (() -> Unit)? = null,
     onRedo: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit,
     onToggleFlag: (() -> Unit)? = null,
+    onToggleShuffleOptions: (() -> Unit)? = null,
     onOpenTopic: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var zoomImage by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    val resolvedOptions = remember(question.id, optionOrder) {
+        QuizEngine.resolveQuestionOptions(question, optionOrder)
+    }
 
     zoomImage?.let { (file, cap) ->
         ImageZoomDialog(
@@ -201,12 +209,86 @@ fun QuestionCard(
             color = MaterialTheme.colorScheme.onBackground,
         )
 
-        Text(
-            text = "原题号：${question.questionCategory.shortName} 第 ${question.number} 题",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "原题号：${question.questionCategory.shortName} 第 ${question.number} 题",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (onToggleShuffleOptions != null) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (shuffleOptionsEnabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                    },
+                    border = if (shuffleOptionsEnabled) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                    } else {
+                        null
+                    },
+                    onClick = onToggleShuffleOptions,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = "打乱答案序号",
+                            tint = if (shuffleOptionsEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (shuffleOptionsEnabled) "选项乱序：开" else "打乱选项",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (shuffleOptionsEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            } else if (resolvedOptions.isShuffled) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = "选项已乱序",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
 
         // Stem images (with white diagram backdrop + tap to zoom)
         if (question.stemImages.isNotEmpty()) {
@@ -261,7 +343,7 @@ fun QuestionCard(
         // Options section
         if (question.hasOptionImages) {
             // 2-column responsive visual option grid for image-option questions
-            val rows = question.options.chunked(2)
+            val rows = resolvedOptions.options.chunked(2)
             rows.forEach { rowOpts ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -271,11 +353,11 @@ fun QuestionCard(
                         ImageOptionCard(
                             option = opt,
                             isMulti = question.isMulti,
-                            isSelected = opt.label in selectedOptions,
-                            isCorrectOption = opt.label in question.answerSet,
+                            isSelected = opt.originalLabel in selectedOptions,
+                            isCorrectOption = opt.originalLabel in question.answerSet,
                             showAnswer = showAnswer,
-                            onSelect = { onSelectOption(opt.label) },
-                            onZoom = { img -> zoomImage = img to "选项 ${opt.label}${if (opt.text.isNotBlank()) "：${opt.text}" else ""}" },
+                            onSelect = { onSelectOption(opt.originalLabel) },
+                            onZoom = { img -> zoomImage = img to "选项 ${opt.displayLabel}${if (opt.text.isNotBlank()) "：${opt.text}" else ""}" },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -287,14 +369,14 @@ fun QuestionCard(
             }
         } else {
             // Standard text option rows
-            question.options.forEach { opt ->
+            resolvedOptions.options.forEach { opt ->
                 TextOptionRow(
                     option = opt,
                     isMulti = question.isMulti,
-                    isSelected = opt.label in selectedOptions,
-                    isCorrectOption = opt.label in question.answerSet,
+                    isSelected = opt.originalLabel in selectedOptions,
+                    isCorrectOption = opt.originalLabel in question.answerSet,
                     showAnswer = showAnswer,
-                    onSelect = { onSelectOption(opt.label) },
+                    onSelect = { onSelectOption(opt.originalLabel) },
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -312,7 +394,7 @@ fun QuestionCard(
                     .height(48.dp),
             ) {
                 Text(
-                    text = if (selectedOptions.isEmpty()) "请选择至少一项后提交" else "确认提交（已选 ${selectedOptions.sorted().joinToString("、")}）",
+                    text = if (selectedOptions.isEmpty()) "请选择至少一项后提交" else "确认提交（已选 ${resolvedOptions.formatLabelsForDisplay(selectedOptions)}）",
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -323,6 +405,7 @@ fun QuestionCard(
             Spacer(modifier = Modifier.height(10.dp))
             AnswerFeedbackCard(
                 question = question,
+                resolvedOptions = resolvedOptions,
                 selectedOptions = selectedOptions,
                 isSubmitted = isSubmitted,
                 onRedo = onRedo,
@@ -332,6 +415,7 @@ fun QuestionCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 KnowledgeExplanationCard(
                     question = question,
+                    resolvedOptions = resolvedOptions,
                     onOpenTopic = onOpenTopic,
                 )
             }
@@ -343,7 +427,7 @@ fun QuestionCard(
 
 @Composable
 private fun TextOptionRow(
-    option: QuestionOption,
+    option: DisplayedOption,
     isMulti: Boolean,
     isSelected: Boolean,
     isCorrectOption: Boolean,
@@ -378,7 +462,7 @@ private fun TextOptionRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = option.label,
+                    text = option.displayLabel,
                     color = badgeFg,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
@@ -420,7 +504,7 @@ private fun TextOptionRow(
 
 @Composable
 private fun ImageOptionCard(
-    option: QuestionOption,
+    option: DisplayedOption,
     isMulti: Boolean,
     isSelected: Boolean,
     isCorrectOption: Boolean,
@@ -453,7 +537,7 @@ private fun ImageOptionCard(
                 if (!option.image.isNullOrBlank()) {
                     AsyncImage(
                         model = "file:///android_asset/images/${option.image}",
-                        contentDescription = "选项 ${option.label}",
+                        contentDescription = "选项 ${option.displayLabel}",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -493,7 +577,7 @@ private fun ImageOptionCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = option.label,
+                        text = option.displayLabel,
                         color = badgeFg,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -501,7 +585,7 @@ private fun ImageOptionCard(
                 }
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = option.text.ifBlank { "选项 ${option.label}" },
+                    text = option.text.ifBlank { "选项 ${option.displayLabel}" },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
@@ -589,11 +673,14 @@ private fun resolveOptionColors(
 @Composable
 private fun AnswerFeedbackCard(
     question: Question,
+    resolvedOptions: ResolvedQuestionOptions,
     selectedOptions: Set<String>,
     isSubmitted: Boolean,
     onRedo: (() -> Unit)?,
 ) {
     val scoring = if (isSubmitted) QuizEngine.scoreQuestion(question, selectedOptions) else null
+    val displayCorrectAnswer = resolvedOptions.formatLabelsForDisplay(question.answer)
+    val displayUserAnswer = if (selectedOptions.isEmpty()) "未选" else resolvedOptions.formatLabelsForDisplay(selectedOptions)
     val (bgColor, accentColor, headline) = when {
         scoring == null -> Triple(
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
@@ -667,19 +754,28 @@ private fun AnswerFeedbackCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    text = "正确答案：${question.formattedAnswer}",
+                    text = "正确答案：$displayCorrectAnswer",
                     fontWeight = FontWeight.Bold,
                     color = CorrectGreen,
                     fontSize = 14.5.sp,
                 )
                 if (isSubmitted) {
                     Text(
-                        text = "你的作答：${if (selectedOptions.isEmpty()) "未选" else selectedOptions.sorted().joinToString("、")}",
+                        text = "你的作答：$displayUserAnswer",
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 14.5.sp,
                     )
                 }
+            }
+
+            if (resolvedOptions.isShuffled) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "选项已打乱 · 原题答案：${question.formattedAnswer}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             if (question.isMulti) {
@@ -697,6 +793,7 @@ private fun AnswerFeedbackCard(
 @Composable
 private fun KnowledgeExplanationCard(
     question: Question,
+    resolvedOptions: ResolvedQuestionOptions,
     onOpenTopic: ((String) -> Unit)?,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -781,6 +878,21 @@ private fun KnowledgeExplanationCard(
 
             // Explanation body
             if (question.explanation.isNotBlank()) {
+                if (resolvedOptions.isShuffled) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = cs.surfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "选项已乱序（${resolvedOptions.mappingSummary()}），解析中若提及字母对应原题序号。",
+                            style = MaterialTheme.typography.labelMedium.copy(lineHeight = 17.sp),
+                            color = cs.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = question.explanation,

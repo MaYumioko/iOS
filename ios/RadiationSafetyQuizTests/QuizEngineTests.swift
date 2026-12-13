@@ -140,4 +140,93 @@ final class QuizEngineTests: XCTestCase {
         XCTAssertNotNil(AssetImageLoader.shared.image(named: "img_001.jpg"))
         XCTAssertNotNil(AssetImageLoader.shared.image(named: "img_354.jpg"))
     }
+
+    func testShuffleOptionOrderRemapsLabelsPreservesScoringAndPinsTailAnchors() throws {
+        let normalQ = Question(
+            id: "q_norm",
+            number: 1,
+            bank: "public",
+            category: QuestionCategory.publicImage.key,
+            type: "multi",
+            stem: "Normal question",
+            options: [
+                QuestionOption(label: "A", text: "包容"),
+                QuestionOption(label: "B", text: "隔离"),
+                QuestionOption(label: "C", text: "净化"),
+                QuestionOption(label: "D", text: "稀释"),
+            ],
+            answer: ["A", "C"]
+        )
+
+        let order = QuizEngine.generateShuffledOptionOrder(for: normalQ)
+        XCTAssertEqual(order.count, 4)
+        XCTAssertEqual(Set(order), Set(["A", "B", "C", "D"]))
+        XCTAssertNotEqual(order, ["A", "B", "C", "D"])
+
+        let resolved = QuizEngine.resolveQuestionOptions(normalQ, optionOrder: order)
+        XCTAssertTrue(resolved.isShuffled)
+        XCTAssertEqual(resolved.options.map { $0.displayLabel }, ["A", "B", "C", "D"])
+        XCTAssertEqual(resolved.options.map { $0.originalLabel }, order)
+
+        let correctDisp = resolved.options
+            .filter { normalQ.answerSet.contains($0.originalLabel) }
+            .map { $0.displayLabel }
+            .sorted()
+        XCTAssertEqual(resolved.formatLabelsForDisplay(normalQ.answer), correctDisp.joined(separator: "、"))
+
+        let mappedBack = Set(correctDisp.compactMap { resolved.displayToOriginal[$0] })
+        let score = QuizEngine.scoreQuestion(normalQ, selected: mappedBack)
+        XCTAssertEqual(score.points, 4)
+        XCTAssertEqual(score.status, .correct)
+
+        let anchorQ = Question(
+            id: "q_anchor",
+            number: 29,
+            bank: "specialized",
+            category: QuestionCategory.specBasic.key,
+            type: "single",
+            stem: "Anchor question",
+            options: [
+                QuestionOption(label: "A", text: "优点一"),
+                QuestionOption(label: "B", text: "优点二"),
+                QuestionOption(label: "C", text: "优点三"),
+                QuestionOption(label: "D", text: "以上均正确"),
+            ],
+            answer: ["D"]
+        )
+        let anchorOrder = QuizEngine.generateShuffledOptionOrder(for: anchorQ)
+        XCTAssertEqual(anchorOrder.last, "D")
+        XCTAssertEqual(Set(anchorOrder.prefix(3)), Set(["A", "B", "C"]))
+        XCTAssertNotEqual(Array(anchorOrder.prefix(3)), ["A", "B", "C"])
+
+        // Verify backward-compatible decoding of legacy UserProgress & ExamRecord JSON
+        let legacyJson = """
+        {
+          "masteredIds": ["pub_001"],
+          "examHistory": [{
+            "id": "old_1",
+            "timestampMillis": 1000,
+            "title": "旧版记录",
+            "totalQuestions": 1,
+            "earnedScore": 2,
+            "maxScore": 2,
+            "passScore": 2,
+            "passed": true,
+            "durationSeconds": 10,
+            "singleCorrect": 1,
+            "singleTotal": 1,
+            "multiFullCorrect": 0,
+            "multiPartial": 0,
+            "multiTotal": 0,
+            "categoryBreakdown": [],
+            "questionIds": ["pub_001"],
+            "userAnswers": {"pub_001": ["A"]}
+          }]
+        }
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(UserProgress.self, from: legacyJson)
+        XCTAssertFalse(decoded.shuffleOptions)
+        XCTAssertEqual(decoded.examHistory.count, 1)
+        XCTAssertTrue(decoded.examHistory[0].optionOrders.isEmpty)
+    }
 }

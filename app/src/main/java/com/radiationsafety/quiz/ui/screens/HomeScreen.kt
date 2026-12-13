@@ -53,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -96,6 +97,7 @@ fun HomeScreen(
     onUpdateRatios: (SubjectRatios) -> Unit,
     onUpdateSmartPracticeCount: (Int) -> Unit,
     onUpdateCategoryPracticeLimit: (Int) -> Unit,
+    onToggleShuffleOptions: (Boolean) -> Unit,
     onStartCategory: (QuestionCategory?, TypeFilter, Boolean, Boolean, Int?) -> Unit,
     onOpenWrongBook: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -256,6 +258,17 @@ fun HomeScreen(
                                 onClick = {
                                     showMoreMenu = false
                                     onCycleTheme()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "打乱选项顺序：${if (progress.shuffleOptions) "已开启" else "已关闭"}"
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onToggleShuffleOptions(!progress.shuffleOptions)
                                 },
                             )
                             DropdownMenuItem(
@@ -468,6 +481,62 @@ fun HomeScreen(
                             onSelectPreset = onUpdateSmartPracticeCount,
                             onOpenCustom = { showSmartCountDialog = true },
                         )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Global shuffle answer option order switch
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (progress.shuffleOptions) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+                            },
+                            border = if (progress.shuffleOptions) {
+                                BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                            } else {
+                                null
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleShuffleOptions(!progress.shuffleOptions) },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shuffle,
+                                    contentDescription = null,
+                                    tint = if (progress.shuffleOptions) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "打乱选项顺序",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.5.sp,
+                                    )
+                                    Text(
+                                        text = "随机重排 A–E 选项与答案序号，防背字母",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontSize = 11.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = progress.shuffleOptions,
+                                    onCheckedChange = onToggleShuffleOptions,
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 

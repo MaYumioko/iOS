@@ -229,6 +229,9 @@ struct HomeView: View {
                         Button(action: { vm.cycleThemeMode() }) {
                             Label("主题：\(vm.progress.themeMode.displayName)", systemImage: "circle.lefthalf.filled")
                         }
+                        Button(action: { vm.toggleShuffleOptions() }) {
+                            Label("打乱选项顺序：\(vm.progress.shuffleOptions ? "已开启" : "已关闭")", systemImage: "shuffle")
+                        }
                         Button(role: .destructive, action: { showResetAlert = true }) {
                             Label("清空全部学习记录", systemImage: "trash")
                         }
@@ -438,6 +441,36 @@ struct HomeView: View {
                 onOpenCustom: { showSmartCountSheet = true }
             )
 
+            Toggle(
+                isOn: Binding(
+                    get: { vm.progress.shuffleOptions },
+                    set: { vm.setShuffleOptions($0) }
+                )
+            ) {
+                HStack(spacing: 8) {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(vm.progress.shuffleOptions ? AppTheme.tealPrimary : .secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("打乱选项顺序")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Text("随机重排 A–E 选项与答案序号，防背字母")
+                            .font(.system(size: 11.5))
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            .toggleStyle(SwitchToggleStyle(tint: AppTheme.tealPrimary))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(vm.progress.shuffleOptions ? AppTheme.tealPrimary.opacity(0.11) : AppTheme.subtleFill.opacity(0.75))
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(vm.progress.shuffleOptions ? AppTheme.tealPrimary.opacity(0.35) : Color.clear, lineWidth: 1)
+            )
+
             HStack(spacing: 10) {
                 Button(action: { destination = .examSetup }) {
                     HStack(spacing: 6) {
@@ -485,7 +518,11 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
 
-                Button(action: { vm.startMockExam(.fullAll) }) {
+                Button(action: {
+                    var cfg = ExamConfig.fullAll
+                    cfg.shuffleOptions = vm.progress.shuffleOptions
+                    vm.startMockExam(cfg)
+                }) {
                     Text("全量模拟考（623题）")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(AppTheme.tealPrimary)

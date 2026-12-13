@@ -79,6 +79,7 @@ data class ExamConfig(
     val specLawPercent: Int = 28,
     val passPercent: Int = 60,
     val prioritizeWeakQuestions: Boolean = false,
+    val shuffleOptions: Boolean = false,
     val isFullBank: Boolean = false,
     val untimed: Boolean = false,
 ) {
@@ -196,6 +197,7 @@ data class ExamRecord(
     val categoryBreakdown: List<CategoryScoreSummary> = emptyList(),
     val questionIds: List<String> = emptyList(),
     val userAnswers: Map<String, List<String>> = emptyMap(),
+    val optionOrders: Map<String, List<String>> = emptyMap(),
 )
 
 @Serializable
@@ -216,6 +218,7 @@ data class UserProgress(
     val examHistory: List<ExamRecord> = emptyList(),
     val autoAdvanceOnCorrect: Boolean = false,
     val removeWrongWhenMastered: Boolean = true,
+    val shuffleOptions: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val subjectRatios: SubjectRatios = SubjectRatios.OFFICIAL,
     val smartPracticeCount: Int = 50,

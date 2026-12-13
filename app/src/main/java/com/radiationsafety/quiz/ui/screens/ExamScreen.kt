@@ -323,6 +323,7 @@ fun ExamScreen(
                 isFavorite = q.id in uiState.progress.favoriteIds,
                 isFlagged = q.id in exam.flaggedIds,
                 showFlagButton = true,
+                optionOrder = exam.optionOrders[q.id],
                 onSelectOption = { label -> onSelectOption(q, label) },
                 onSubmitMulti = null,
                 onToggleFavorite = { onToggleFavorite(q.id) },

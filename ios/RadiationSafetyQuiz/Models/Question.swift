@@ -180,6 +180,31 @@ struct QuestionOption: Codable, Equatable, Identifiable {
     }
 }
 
+struct DisplayedOption: Equatable, Identifiable {
+    let displayLabel: String
+    let originalLabel: String
+    let text: String
+    let image: String?
+
+    var id: String { originalLabel }
+}
+
+struct ResolvedQuestionOptions: Equatable {
+    let options: [DisplayedOption]
+    let isShuffled: Bool
+    let originalToDisplay: [String: String]
+    let displayToOriginal: [String: String]
+
+    func formatLabelsForDisplay<C: Collection>(_ originalLabels: C) -> String where C.Element == String {
+        let mapped = Set(originalLabels.map { originalToDisplay[$0] ?? $0 })
+        return mapped.sorted().joined(separator: "、")
+    }
+
+    func mappingSummary() -> String {
+        options.map { "\($0.displayLabel)=原\($0.originalLabel)" }.joined(separator: " · ")
+    }
+}
+
 enum QuestionCategory: String, CaseIterable, Identifiable, Codable {
     case publicImage = "public_image"
     case specBasic = "spec_basic"

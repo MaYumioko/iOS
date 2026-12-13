@@ -27,6 +27,7 @@ struct PracticeView: View {
                         : (session.pendingSelections[q.id] ?? [])
                     let showAnswer = session.studyMode || session.isExamReview || isSubmitted
                     let alreadyInThisTopic = !q.topic.isEmpty && session.deckKey.hasPrefix("topic_\(q.topic)_")
+                    let canToggleShuffle = !session.isExamReview && !session.deckKey.hasPrefix("preview_")
 
                     // Progress strip
                     GeometryReader { geo in
@@ -47,6 +48,8 @@ struct PracticeView: View {
                         isSubmitted: isSubmitted,
                         isFavorite: vm.progress.favoriteIds.contains(q.id),
                         wrongCount: vm.progress.wrongCountMap[q.id] ?? 0,
+                        optionOrder: session.optionOrders[q.id],
+                        shuffleOptionsEnabled: vm.progress.shuffleOptions,
                         onSelectOption: { label in vm.selectPracticeOption(question: q, optionLabel: label) },
                         onSubmitMulti: (!session.studyMode && !session.isExamReview && !isSubmitted)
                             ? { vm.submitMultiPracticeAnswer(question: q) }
@@ -55,6 +58,7 @@ struct PracticeView: View {
                             ? { vm.redoPracticeQuestion(q.id) }
                             : nil,
                         onToggleFavorite: { vm.toggleFavorite(q.id) },
+                        onToggleShuffleOptions: canToggleShuffle ? { vm.toggleShuffleOptions() } : nil,
                         onOpenTopic: (!alreadyInThisTopic && !q.topic.isEmpty)
                             ? { topic in vm.startTopicPractice(topic: topic, studyMode: false) }
                             : nil

@@ -68,6 +68,7 @@ struct ExamConfig: Codable, Equatable {
     var specLawPercent: Int = 28
     var passPercent: Int = 60
     var prioritizeWeakQuestions: Bool = false
+    var shuffleOptions: Bool = false
     var isFullBank: Bool = false
     var untimed: Bool = false
 
@@ -180,6 +181,75 @@ struct ExamRecord: Codable, Equatable, Identifiable {
     let categoryBreakdown: [CategoryScoreSummary]
     let questionIds: [String]
     let userAnswers: [String: [String]]
+    let optionOrders: [String: [String]]
+
+    enum CodingKeys: String, CodingKey {
+        case id, timestampMillis, title, totalQuestions, earnedScore, maxScore, passScore, passed
+        case durationSeconds, singleCorrect, singleTotal, multiFullCorrect, multiPartial, multiTotal
+        case categoryBreakdown, questionIds, userAnswers, optionOrders
+    }
+
+    init(
+        id: String,
+        timestampMillis: Int64,
+        title: String,
+        totalQuestions: Int,
+        earnedScore: Int,
+        maxScore: Int,
+        passScore: Int,
+        passed: Bool,
+        durationSeconds: Int,
+        singleCorrect: Int,
+        singleTotal: Int,
+        multiFullCorrect: Int,
+        multiPartial: Int,
+        multiTotal: Int,
+        categoryBreakdown: [CategoryScoreSummary],
+        questionIds: [String],
+        userAnswers: [String: [String]],
+        optionOrders: [String: [String]] = [:]
+    ) {
+        self.id = id
+        self.timestampMillis = timestampMillis
+        self.title = title
+        self.totalQuestions = totalQuestions
+        self.earnedScore = earnedScore
+        self.maxScore = maxScore
+        self.passScore = passScore
+        self.passed = passed
+        self.durationSeconds = durationSeconds
+        self.singleCorrect = singleCorrect
+        self.singleTotal = singleTotal
+        self.multiFullCorrect = multiFullCorrect
+        self.multiPartial = multiPartial
+        self.multiTotal = multiTotal
+        self.categoryBreakdown = categoryBreakdown
+        self.questionIds = questionIds
+        self.userAnswers = userAnswers
+        self.optionOrders = optionOrders
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        timestampMillis = try c.decode(Int64.self, forKey: .timestampMillis)
+        title = try c.decode(String.self, forKey: .title)
+        totalQuestions = try c.decode(Int.self, forKey: .totalQuestions)
+        earnedScore = try c.decode(Int.self, forKey: .earnedScore)
+        maxScore = try c.decode(Int.self, forKey: .maxScore)
+        passScore = try c.decode(Int.self, forKey: .passScore)
+        passed = try c.decode(Bool.self, forKey: .passed)
+        durationSeconds = try c.decode(Int.self, forKey: .durationSeconds)
+        singleCorrect = try c.decode(Int.self, forKey: .singleCorrect)
+        singleTotal = try c.decode(Int.self, forKey: .singleTotal)
+        multiFullCorrect = try c.decode(Int.self, forKey: .multiFullCorrect)
+        multiPartial = try c.decode(Int.self, forKey: .multiPartial)
+        multiTotal = try c.decode(Int.self, forKey: .multiTotal)
+        categoryBreakdown = try c.decodeIfPresent([CategoryScoreSummary].self, forKey: .categoryBreakdown) ?? []
+        questionIds = try c.decodeIfPresent([String].self, forKey: .questionIds) ?? []
+        userAnswers = try c.decodeIfPresent([String: [String]].self, forKey: .userAnswers) ?? [:]
+        optionOrders = try c.decodeIfPresent([String: [String]].self, forKey: .optionOrders) ?? [:]
+    }
 }
 
 enum ThemeMode: String, Codable, CaseIterable {
@@ -214,6 +284,7 @@ struct UserProgress: Codable, Equatable {
     var examHistory: [ExamRecord] = []
     var autoAdvanceOnCorrect: Bool = false
     var removeWrongWhenMastered: Bool = true
+    var shuffleOptions: Bool = false
     var themeMode: ThemeMode = .system
     var subjectRatios: SubjectRatios = .official
     var smartPracticeCount: Int = 50
@@ -221,7 +292,7 @@ struct UserProgress: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case masteredIds, wrongCountMap, favoriteIds, totalAttemptedCount, totalCorrectCount
-        case lastIndexByDeck, examHistory, autoAdvanceOnCorrect, removeWrongWhenMastered
+        case lastIndexByDeck, examHistory, autoAdvanceOnCorrect, removeWrongWhenMastered, shuffleOptions
         case themeMode, subjectRatios, smartPracticeCount, categoryPracticeLimit
     }
 
@@ -238,6 +309,7 @@ struct UserProgress: Codable, Equatable {
         examHistory = try c.decodeIfPresent([ExamRecord].self, forKey: .examHistory) ?? []
         autoAdvanceOnCorrect = try c.decodeIfPresent(Bool.self, forKey: .autoAdvanceOnCorrect) ?? false
         removeWrongWhenMastered = try c.decodeIfPresent(Bool.self, forKey: .removeWrongWhenMastered) ?? true
+        shuffleOptions = try c.decodeIfPresent(Bool.self, forKey: .shuffleOptions) ?? false
         themeMode = try c.decodeIfPresent(ThemeMode.self, forKey: .themeMode) ?? .system
         subjectRatios = try c.decodeIfPresent(SubjectRatios.self, forKey: .subjectRatios) ?? .official
         smartPracticeCount = try c.decodeIfPresent(Int.self, forKey: .smartPracticeCount) ?? 50
